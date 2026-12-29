@@ -29,6 +29,7 @@ button.alt{background:var(--cream);box-shadow:0 4px 0 #b99f7a}
 .bars{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:14px;max-width:640px}
 .bar{height:12px;background:#553a5c;border:2px solid #553a5c;border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%;width:100%;transform-origin:left;background:var(--sky)}
+#wetbox{grid-column:3}.bars:has(#wetbox:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}.bars:has(#wetbox:not([hidden])) #wetbox{grid-column:4}#wet i{background:#8fd4ea}#mad{color:#ff8f7a;font-size:20px;margin-left:10px}
 #zoo i{background:var(--ball)}#spd i{background:#ff7a4d}
 #toast{position:fixed;left:0;right:0;top:27%;text-align:center;font:700 38px/1 "Pixelify Sans",monospace;color:var(--ball);text-shadow:0 3px 0 var(--deep),3px 0 0 var(--deep),-3px 0 0 var(--deep),0 -3px 0 var(--deep);pointer-events:none;opacity:0;transition:opacity .25s}
 #toast.on{opacity:1;transition:none}
@@ -39,9 +40,9 @@ button.alt{background:var(--cream);box-shadow:0 4px 0 #b99f7a}
 </style>
 <canvas id="stage" aria-label="Game view"></canvas>
 <div id="hud" hidden>
- <div><span id="score" class="px">0</span><span id="mult" class="px"></span><div id="lname"></div></div>
+ <div><span id="score" class="px">0</span><span id="mult" class="px"></span><span id="mad" class="px"></span><div id="lname"></div></div>
  <div><button id="mute" class="alt" aria-label="Sound and music">♪</button> <button id="pause" class="alt" aria-label="Pause">II</button></div>
- <div class="bars"><div><span id="tleft">Time</span><div class="bar" id="tim"><i></i></div></div><div>Zoomies<div class="bar" id="zoo"><i></i></div></div><div>Speed<div class="bar" id="spd"><i></i></div></div></div>
+ <div class="bars"><div><span id="tleft">Time</span><div class="bar" id="tim"><i></i></div></div><div>Zoomies<div class="bar" id="zoo"><i></i></div></div><div>Speed<div class="bar" id="spd"><i></i></div></div><div id="wetbox" hidden><span id="wetname">Wet</span><div class="bar" id="wet"><i></i></div></div></div>
 </div>
 <div id="toast" role="status"></div>
 <button id="spin" hidden>Spin</button>
@@ -87,6 +88,9 @@ h2{font-size:22px;margin:0;font-weight:700}
   <h2>How it handles</h2>
   <p>Drag anywhere to steer, or use the arrow keys or WASD. The faster you go, the wider you turn. Pull hard the other way and your dog has to skid to a stop before it can take off again. Rugs grip. Tile and puddles don't.</p>
   <p>Walls and big furniture stop you cold. Laundry and cushions slow you down. Shoes and balls go flying. Crashing or standing around drains your zoomies, and an empty bar means nap time.</p>
+  <p><b>Mud and water:</b> puddles, mud, the pool and knocked-over buckets soak you, and you slide more until you're dry. Run near top speed to empty the wet bar. Get wet again and it refills.</p>
+  <p><b>Breakables:</b> smashing vases, lamps, plates, planters or trash cans makes the owners angry. Each one speeds them up a little for the rest of the level.</p>
+  <p><b>Cut off:</b> on harder levels a second owner runs to where you're heading instead of chasing you. Change direction to fool them.</p>
   <h2>Ways to score</h2>
   <p><b>Speed:</b> the faster you run, the faster points add up. Staying fast builds a multiplier up to x5, and it boosts every bonus below.</p>
   <p><b>Close calls:</b> just miss a wall or furniture at speed. The smaller the gap, the bigger the bonus. Dodging an owner's dive counts too.</p>
@@ -367,7 +371,9 @@ const TUNE={
  near:[[3,100,'Whisker close!'],[7,50],[13,20]], // gap in pixels, points, label
  spinTime:1.8,spinUp:.9,doorShut:7,doorWait:12,spinPts:200,spinRate:60,
  toyRate:4,toyGrow:.5,toyMax:12,            // points a second, growth a second, cap
- treat:200
+ treat:200,
+ wetSlide:.76,dryTime:3.2,dryAt:.75,          // grip lost when soaked, seconds at full speed to dry, share of top speed that counts
+ rage:.05,rageMax:6
 };
 /* Dog sizes. Everything multiplies the numbers above; r is the dog's body radius, burst the share of top speed that breaks a shut door */
 const SIZES=[
@@ -428,15 +434,18 @@ const AT={k:[30,30],l:[21,28],y:[50,51],e:[74,52],g:[50,16],h:[22,17],s:[74,34],
 ['Fresh wax','klpsd',70,3,'wet'],['Garden party','yek',75,4,'pots'],['Spring cleaning','lkhps',75,3,'laundry'],['Backyard after dark','ye',75,4,'night'],['Grandma is visiting','dsgphky',80,4,''],
 ['Flooded kitchen','kplhy',75,4,'wet'],['Hide and seek','lhbtfk',75,3,'night'],['Every toy we own','ykpl',80,4,'toys'],['East wing blackout','sdgpe',80,4,'night'],['Pillow fight','hbtflk',80,4,'laundry'],
 ['Rainy day','klhbtfgpds',80,4,'wet'],['Storm at night','yesp',85,4,'night'],['The big clean','hbtfgdlkps',85,4,'pots'],['Midnight zoomies','ylkhbtfgpds',90,4,'night'],['The greatest zoomies ever','yelkhbtfgpds',100,4,'']]
-.forEach(([n,q,t,o,w])=>{const rooms=[...q].map(k=>C[k]),area=rooms.reduce((a,k)=>a+ROOMS[k].r[2]*ROOMS[k].r[3],0);const out=/[ye]/.test(q);LEVELS.push({n,rooms,at:AT[q[0]],t:out?t:Math.min(t,area<1450?55:70),o:Math.min(o,area<1500?2:area<2050?3:4),w,ez:out?5:25,c:Math.round(area*(w==='night'?.019:w==='pots'?.021:.025))})})}
+.forEach(([n,q,t,o,w])=>{const rooms=[...q].map(k=>C[k]),area=rooms.reduce((a,k)=>a+ROOMS[k].r[2]*ROOMS[k].r[3],0);const out=/[ye]/.test(q);LEVELS.push({n,rooms,at:AT[q[0]],t:out?t:Math.min(t,area<1450?55:70),o:Math.min(o,area<1500?2:area<2050?3:4),w,ez:out?11:25,c:Math.round(area*(w==='night'?.019:w==='pots'?.021:.025))})})}
 LEVELS[7].tip='New: owners can shut doors to trap you. Hit a shut door at high speed to burst through.';
 LEVELS[21].tip='New: lights out. Watch for the flashlights.';
 LEVELS[5].c=15;LEVELS[8].c=40;
 LEVELS[0].tip='Skim past furniture without touching it for close call points.';
 LEVELS[1].tip='New: run to the glowing circle, then hold Spin (or the space bar).';
 LEVELS[2].tip='New: grab the squeaky bone for a trickle of points. A bonk knocks it loose!';
+LEVELS[3].tip='New: mud and water make you slide. Run at full speed to dry off.';
+LEVELS[4].tip='New: smash something breakable and the owners get madder and faster.';
+LEVELS[9].tip='The second owner runs ahead to cut you off. Change direction!';
 LEVELS[6].tip='New: owners toss treats to trap you. Go fast, and drop the toy to eat.';
-LEVELS.forEach((l,i)=>{const a=Math.min(i,9),b=Math.min(10,Math.max(0,i-9)),e=Math.max(0,i-19);l.max=138+a*12+b*4+e*.6;l.own=40+a*4.5+b*1+e*.3;l.doors=i>6;l.own-={5:9,8:11,11:5,12:20,16:14,17:16,22:8,26:12,29:8,31:8,34:8,41:8,44:8}[i]||0;if(i>19)l.own=88+e*.3-l.ez;l.acc=1+a*.025+b*.01;l.drain=5+a*.35;l.spots=i>0;l.toy=i>1;l.treats=i>5;l.o=l.o||0});
+LEVELS.forEach((l,i)=>{const a=Math.min(i,9),b=Math.min(10,Math.max(0,i-9)),e=Math.max(0,i-19);l.max=138+a*12+b*4+e*.6;l.own=40+a*4.5+b*1+e*.3;l.doors=i>6;l.own-={5:9,8:11,11:11,12:20,16:14,17:16,22:8,26:12,29:8,31:8,34:8,41:8,44:8}[i]||0;if(i>19)l.own=88+e*.3-l.ez;l.acc=1+a*.025+b*.01;l.drain=5+a*.35;l.spots=i>0;l.toy=i>1;l.treats=i>5;l.o=l.o||0});
 
 /* ---------- pixel helpers and sprites ---------- */
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=false;return[c,x]};
@@ -515,6 +524,16 @@ const CL={ // clutter: hit type, radius, art
  pot:{h:'hard',r:8,d(x){E(x,'rgba(30,12,34,.3)',14,16,9,7);E(x,'#2a1630',12,12,9,9);E(x,'#c4623a',12,12,8,8);E(x,'#2f6b3f',12,10,8,6);E(x,'#5ba35a',10,8,5,3);E(x,'#8ccb66',15,10,3,2)}},
  gnome:{h:'hard',r:7,d(x){E(x,'rgba(30,12,34,.3)',14,18,8,5);E(x,'#2a1630',12,15,7,8);E(x,'#4b7fb5',12,17,6,5);E(x,'#fff3dc',12,13,5,5);R(x,'#e8b48c',10,9,4,3);for(let j=0;j<8;j++)R(x,'#d6312b',12-j*.6,1+j,1+j*1.2,1)}},
  puddle:{h:'slick',r:13,d(x){E(x,'#4b9fc4',12,12,12,8);E(x,'#8fd4ea',10,10,7,4);R(x,'#e4f7fc',7,8,5,1)}}};
+Object.assign(CL,{ // break: makes owners madder. spill: leaves a puddle
+ vase:{h:'break',r:7,d(x){E(x,'rgba(30,12,34,.3)',14,18,7,4);E(x,'#2a1630',12,13,7.5,8.5);E(x,'#4b7fb5',12,13,6.4,7.4);R(x,'#fff3dc',7,12,10,2);E(x,'#2a1630',12,6,4,2.6);E(x,'#e88aa6',9,4,3,3);E(x,'#f0d06a',15,4,3,3);E(x,'#e2452b',12,2.6,2.6,2.4)}},
+ lamp:{h:'break',r:7,d(x){E(x,'rgba(30,12,34,.3)',14,20,7,3);E(x,'#2a1630',12,19,6,3.4);E(x,'#a96f42',12,19,5,2.4);R(x,'#2a1630',10,12,4,7);E(x,'#2a1630',12,8,9,7);E(x,'#f0b95c',12,8,8,6);E(x,'#fff6c9',12,7,4.4,3)}},
+ plates:{h:'break',r:7,d(x){E(x,'rgba(30,12,34,.3)',14,17,8,5);for(let i=0;i<4;i++){E(x,'#2a1630',12,16-i*2.6,8.6,5);E(x,i&1?'#8fd4ea':'#fff3dc',12,15.4-i*2.6,7.6,4)}E(x,'#e2452b',12,7.4,3,1.6)}},
+ trash:{h:'break',r:8,d(x){E(x,'rgba(30,12,34,.3)',14,17,8,6);E(x,'#2a1630',12,13,9,9);E(x,'#8a979c',12,13,8,8);E(x,'#5d6b70',12,12,6,6);E(x,'#f5cf3e',10,11,3,1.6);E(x,'#fff3dc',14,13,2.6,2.4);R(x,'#e2452b',11,8,4,3)}},
+ planter:{h:'break',r:7,d(x){E(x,'rgba(30,12,34,.3)',14,17,8,5);R(x,'#2a1630',4,9,16,11);R(x,'#c4623a',5,12,14,7);R(x,'#e08256',5,10,14,3);for(const[a,c]of[[7,'#f0d06a'],[12,'#ff6fa0'],[17,'#f0d06a']]){R(x,'#3f8d4c',a-1,6,2,5);E(x,c,a,5,2.6,2.6)}}},
+ bucket:{h:'spill',r:8,d(x){E(x,'rgba(30,12,34,.3)',14,16,9,7);E(x,'#2a1630',12,12,9,9);E(x,'#e2452b',12,12,8,8);E(x,'#58b7d8',12,12,6,6);E(x,'#fff',9,10,2.6,2.2);E(x,'#fff',14,13,2.2,2);E(x,'#fff',13,9,1.6,1.4)}},
+ bowl:{h:'spill',r:7,d(x){E(x,'rgba(30,12,34,.3)',14,15,8,6);E(x,'#2a1630',12,12,8.5,7.5);E(x,'#f0d06a',12,12,7.5,6.5);E(x,'#58b7d8',12,11.4,5.4,4.4);R(x,'#e4f7fc',9,10,4,1)}},
+ shards:{h:'deco',r:7,d(x){for(const[a,b,c,w]of[[5,8,'#4b7fb5',4],[12,5,'#fff3dc',3],[17,10,'#4b7fb5',4],[8,15,'#fff3dc',3],[14,16,'#c4623a',4],[10,11,'#8fd4ea',2],[19,15,'#fff3dc',2]]){R(x,'#2a1630',a-1,b-1,w+2,4);R(x,c,a,b,w,2)}}},
+ mudhole:{h:'slick',r:13,d(x){E(x,'#5f3f25',12,12,12,8);E(x,'#7f5633',11,11,9,6);E(x,'#6a4529',15,14,3,1.6);E(x,'#a17248',8,9,3,1.2)}}});
 CL.toy={h:'toy',r:6,d(x){for(const o of[1,0]){const c=o?'#2a1630':'#ff6fa0';for(const[a,b]of[[6,9],[6,15],[18,9],[18,15]])E(x,c,a,b,3.6+o,3.6+o);R(x,c,6-o,10-o,12+o*2,5+o*2)}R(x,'#ffc2d6',7,10,9,1);R(x,'#ffc2d6',5,7,2,1)}};
 CL.treat={h:'treat',r:6,d(x){for(const o of[1,0]){const c=o?'#2a1630':'#d79d5a';for(const[a,b]of[[8,10],[8,14],[16,10],[16,14]])E(x,c,a,b,2.6+o,2.6+o);R(x,c,8-o,10-o,8+o*2,4+o*2)}R(x,'#f2cb92',9,10,6,1)}};
 for(const k in CL){const[c,x]=cv(24,24);CL[k].d(x);CL[k].c=c}
@@ -529,7 +548,7 @@ let G=null,mode='title';
 const input={x:0,y:0,on:false,sx:0,sy:0,id:null},keys={};
 
 function build(li){
- const Z=SIZES[store.size],L={...LEVELS[li]};L.max*=Z.top;L.own*=Z.own;const g={li,L,Z,doorT:6,dm:new Uint8Array(GW*GH),rm:new Uint8Array(GW*GH),t:L.t,score:0,streak:0,zoo:100,bonks:0,walk:new Uint8Array(GW*GH),floor:new Array(GW*GH).fill(0),rects:[],hardC:[],cl:[],parts:[],marks:[],pop:[],treats:[],spot:null,spotT:0,held:0,toy:null,near:null,award:null,tick:0,pt:{run:0,near:0,spin:0,toy:0,treat:0,door:0},own:[],trees:[],shake:0,time:0,fieldT:0};
+ const Z=SIZES[store.size],L={...LEVELS[li]};L.max*=Z.top;L.own*=Z.own;const g={li,L,Z,doorT:6,dm:new Uint8Array(GW*GH),rm:new Uint8Array(GW*GH),t:L.t,score:0,streak:0,zoo:100,bonks:0,walk:new Uint8Array(GW*GH),floor:new Array(GW*GH).fill(0),rects:[],hardC:[],cl:[],parts:[],marks:[],pop:[],treats:[],spot:null,spotT:0,held:0,toy:null,near:null,award:null,tick:0,pt:{run:0,near:0,spin:0,toy:0,treat:0,door:0},wet:0,muddy:false,rage:0,own:[],trees:[],shake:0,time:0,fieldT:0};
  const act=new Set(L.rooms),doors=DOORS.filter(d=>act.has(d[0])&&act.has(d[1])),shut=DOORS.filter(d=>act.has(d[0])!==act.has(d[1]));
  const put=(r,f)=>{for(let y=r[1];y<r[1]+r[3];y++)for(let x=r[0];x<r[0]+r[2];x++){g.walk[y*GW+x]=1;g.floor[y*GW+x]=f}};
  for(const n of L.rooms)put(ROOMS[n].r,ROOMS[n].f);
@@ -571,6 +590,9 @@ function build(li){
   const f=g.floor[i],out=f==='grass',r=rnd();let k;
   if(r<.16+Math.min(li,9)*.018)k=out?'gnome':rnd()<.5?'stool':'pot';else if(r<.55)k=out?'bush':rnd()<.55?'laundry':'cushion';else if(r<.87||li<2)k=['shoe','ball','duck'][rnd()*3|0];else k=f==='carpet'?'shoe':'puddle';
   if(L.w){const q=rnd();if(L.w==='wet'&&q<.5&&f!=='carpet')k='puddle';else if(L.w==='laundry'&&q<.6)k=rnd()<.6?'laundry':'cushion';else if(L.w==='toys'&&q<.7)k=['ball','duck','shoe'][rnd()*3|0];else if(L.w==='pots'&&q<.3)k=out?'gnome':'pot'}
+  if(li>2){const q=rnd(),v=rnd();if(k==='puddle'&&out)k='mudhole';
+   else if(CL[k].h!=='hard'&&q<.2)k=out?(v<.6?'planter':'trash'):f==='tile'?(v<.7?'plates':'trash'):['vase','lamp','vase','plates'][v*4|0];
+   else if(CL[k].h!=='hard'&&q<.32)k=out?'mudhole':v<.65?'bucket':'bowl'}
   if(CL[k].h==='hard'&&free<9)continue;
   used.push([tx,ty]);n++;const o={k,h:CL[k].h,r:CL[k].r,x:tx*T+8,y:ty*T+8,vx:0,vy:0,cd:0,sq:0};g.cl.push(o);if(o.h==='hard')g.walk[i]=0}
  g.dog={x:L.at[0]*T+8,y:L.at[1]*T+8,vx:0,vy:0,h:0,s:0,r:Z.r,sv:0,run:0,stun:0,skid:false,cd:0,lat:0,frame:0};
@@ -596,10 +618,10 @@ const LOUD={off:0,quiet:.35,normal:1},levels={sound:'normal',music:'normal',isMu
 try{const q=JSON.parse(localStorage.getItem('grayrose-audio')||'{}');for(const k of['sound','music'])if(q[k]in LOUD)levels[k]=q[k];if(typeof q.isMuted==='boolean')levels.isMuted=q.isMuted}catch{}
 function setLevels(c){Object.assign(levels,c);Sound.setVolumes({effects:levels.isMuted?0:LOUD[levels.sound],music:levels.isMuted?0:LOUD[levels.music]});if(c)try{localStorage.setItem('grayrose-audio',JSON.stringify(levels))}catch{}
  $('mute').style.opacity=levels.isMuted?.45:1;$('mute').setAttribute('aria-pressed',!levels.isMuted);for(const k of['sound','music'])$('v-'+k).value=levels.isMuted?'off':levels[k]}
-const SND={paw(){hiss(.03,1400,.07)},bonk(){tone(170,45,.28,'triangle',.35);hiss(.15,700,.3)},soft(){hiss(.18,500,.3)},light(){tone(420,820,.1,'triangle',.12)},hey(){tone(330,250,.16,'sawtooth',.05);tone(290,200,.2,'sawtooth',.05,.17)},bark(){tone(520,240,.09,'sawtooth',.1);tone(560,240,.1,'sawtooth',.1,.15)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.16,'square',.05,i*.1))},lose(){[392,330,262].forEach((f,i)=>tone(f,f*.96,.24,'triangle',.14,i*.2))},squeak(){tone(900,1700,.09,'sine',.14);tone(1500,1000,.09,'sine',.1,.1)},munch(){hiss(.06,2600,.22);tone(500,900,.12,'square',.05,.08)},near(){tone(880,1320,.07,'square',.035)},spin(){[660,880,1100,1320].forEach((f,i)=>tone(f,f,.08,'square',.045,i*.06))},launch(){tone(260,1400,.28,'sawtooth',.07);hiss(.25,2400,.2)},slam(){tone(130,60,.18,'square',.16);hiss(.12,900,.35)},up(){tone(660,990,.1,'square',.04)}};
+const SND={paw(){hiss(.03,1400,.07)},bonk(){tone(170,45,.28,'triangle',.35);hiss(.15,700,.3)},soft(){hiss(.18,500,.3)},light(){tone(420,820,.1,'triangle',.12)},hey(){tone(330,250,.16,'sawtooth',.05);tone(290,200,.2,'sawtooth',.05,.17)},bark(){tone(520,240,.09,'sawtooth',.1);tone(560,240,.1,'sawtooth',.1,.15)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.16,'square',.05,i*.1))},lose(){[392,330,262].forEach((f,i)=>tone(f,f*.96,.24,'triangle',.14,i*.2))},squeak(){tone(900,1700,.09,'sine',.14);tone(1500,1000,.09,'sine',.1,.1)},munch(){hiss(.06,2600,.22);tone(500,900,.12,'square',.05,.08)},near(){tone(880,1320,.07,'square',.035)},spin(){[660,880,1100,1320].forEach((f,i)=>tone(f,f,.08,'square',.045,i*.06))},splash(){hiss(.3,1500,.35);tone(700,180,.2,'sine',.12)},smash(){hiss(.22,6000,.3);tone(1900,700,.12,'square',.05);tone(1400,400,.16,'square',.05,.05)},launch(){tone(260,1400,.28,'sawtooth',.07);hiss(.25,2400,.2)},slam(){tone(130,60,.18,'square',.16);hiss(.12,900,.35)},up(){tone(660,990,.1,'square',.04)}};
 
 /* ---------- simulation ---------- */
-const floorAt=(g,x,y)=>{for(const o of g.cl)if(o.h==='slick'&&Math.hypot(o.x-x,o.y-y)<o.r)return'puddle';const tx=x/T,ty=y/T;for(const r of g.rug)if(tx>=r[0]&&ty>=r[1]&&tx<r[0]+r[2]&&ty<r[1]+r[3])return r[4];return g.floor[(ty|0)*GW+(tx|0)]||'wood'};
+const floorAt=(g,x,y)=>{for(const o of g.cl)if(o.h==='slick'&&Math.hypot(o.x-x,o.y-y)<o.r)return o.k==='mudhole'?'mud':'puddle';const tx=x/T,ty=y/T;for(const r of g.rug)if(tx>=r[0]&&ty>=r[1]&&tx<r[0]+r[2]&&ty<r[1]+r[3])return r[4];return g.floor[(ty|0)*GW+(tx|0)]||'wood'};
 let door=null;
 function push(g,o,r,onHit){ // circle out of walls and furniture
  const hit=(X,Y,W,H)=>{const px=clamp(o.x,X,X+W),py=clamp(o.y,Y,Y+H);let dx=o.x-px,dy=o.y-py,d=Math.hypot(dx,dy);if(d>=r)return;if(d<.001){const m=[[o.x-X,-1,0],[X+W-o.x,1,0],[o.y-Y,0,-1],[Y+H-o.y,0,1]].sort((a,b)=>a[0]-b[0])[0];o.x+=m[1]*(m[0]+r);o.y+=m[2]*(m[0]+r);onHit(m[1],m[2]);return}dx/=d;dy/=d;o.x+=dx*(r-d);o.y+=dy*(r-d);onHit(dx,dy)};
@@ -608,6 +630,7 @@ function push(g,o,r,onHit){ // circle out of walls and furniture
  for(const q of o.F===undefined?g.doors:[])if(q.c>=1&&Math.abs(q.x+q.w/2-o.x)<q.w/2+r&&Math.abs(q.y+q.h/2-o.y)<q.h/2+r){door=q;hit(q.x,q.y,q.w,q.h);door=null}
  for(const q of g.rects)if(Math.abs(q[0]+q[2]/2-o.x)<q[2]/2+r&&Math.abs(q[1]+q[3]/2-o.y)<q[3]/2+r)hit(...q)}
 const puff=(g,x,y,n,c,s=40)=>{for(let i=0;i<n;i++){const a=Math.random()*TAU,v=Math.random()*s;g.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.25+Math.random()*.4,c:c[i%c.length],r:1+Math.random()*2.5})}if(g.parts.length>260)g.parts.splice(0,g.parts.length-260)};
+function soak(g,mud){if(g.wet<.9){SND.splash();toast(mud?'Muddy!':'Soaked!',.7);puff(g,g.dog.x,g.dog.y,14,mud?['#7f5633','#5f3f25']:['#8fd4ea','#58b7d8','#fff'],90)}g.wet=1;g.muddy=mud}
 const award=(g,k,n,x,y)=>{n=Math.round(n*(g.mu||1)*g.Z.pts);g.pt[k]+=n;g.score+=n;g.pop.push({x,y,t:1,s:'+'+n});if(g.pop.length>12)g.pop.shift()};
 function gaps(g,x,y){let f=99,w=99;for(const q of g.rects){const a=Math.max(q[0]-x,0,x-q[0]-q[2]),b=Math.max(q[1]-y,0,y-q[1]-q[3]);if(a<40&&b<40)f=Math.min(f,Math.hypot(a,b))}
  for(const o of g.cl)if(o.h==='hard')f=Math.min(f,Math.hypot(o.x-x,o.y-y)-o.r);
@@ -628,7 +651,10 @@ function crash(g,nx,ny){const d=g.dog,vn=-(d.vx*nx+d.vy*ny);if(vn<=0)return;
 function step(g,dt){
  const d=g.dog,L=g.L;g.time+=dt;g.t-=dt;d.cd-=dt;
  let ix=input.x,iy=input.y;const kx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),ky=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);if(kx||ky){ix=kx;iy=ky}
- const m=Math.hypot(ix,iy)>.25,fl=floorAt(g,d.x,d.y),gr=TUNE.grip[fl];
+ const m=Math.hypot(ix,iy)>.25,fl=floorAt(g,d.x,d.y);
+ if(fl==='puddle'||fl==='pool'||fl==='mud')soak(g,fl==='mud');
+ else if(g.wet>0&&d.s>=Math.min(L.max*TUNE.dryAt,165)&&d.stun<=0){g.wet=Math.max(0,g.wet-dt/TUNE.dryTime);if(!g.wet){toast('All dry!',.7);SND.up()}}
+ const gr=TUNE.grip[fl]*(1-TUNE.wetSlide*Math.min(1,g.wet*1.4));
  let c=Math.cos(d.h),s=Math.sin(d.h),fw=d.vx*c+d.vy*s,lt=-d.vx*s+d.vy*c;const sp=Math.hypot(d.vx,d.vy);d.s=sp;
  const sp0=g.spot;g.onSpot=!!sp0&&Math.hypot(sp0.x-d.x,sp0.y-d.y)<24;d.spin=g.onSpot&&d.stun<=0&&!!(input.spin||keys[' ']);
  d.aim=m?Math.atan2(iy,ix):null;
@@ -655,11 +681,13 @@ function step(g,dt){
  d.x+=d.vx*dt;d.y+=d.vy*dt;push(g,d,d.r,(x,y)=>crash(g,x,y));
  for(const o of g.cl){if(o===g.toy&&g.held)continue;o.cd-=dt;o.sq=Math.max(0,o.sq-dt*3);
   if(o.vx||o.vy){o.x+=o.vx*dt;o.y+=o.vy*dt;const k=Math.exp((o.h==='toy'?-1.5:-2.2)*dt);o.vx*=k;o.vy*=k;push(g,o,o.r,(x,y)=>{const v=o.vx*x+o.vy*y;if(v<0){o.vx-=1.6*v*x;o.vy-=1.6*v*y}});if(Math.hypot(o.vx,o.vy)<4)o.vx=o.vy=0}
-  const dx=d.x-o.x,dy=d.y-o.y,q=Math.hypot(dx,dy)||1;if(q>o.r+d.r||o.h==='slick')continue;
+  const dx=d.x-o.x,dy=d.y-o.y,q=Math.hypot(dx,dy)||1;if(q>o.r+d.r||o.h==='slick'||o.h==='deco')continue;
   if(o.h==='toy'){if(!g.held&&o.cd<=0&&d.stun<=0){g.held=.001;SND.squeak();toast('Got the toy!',.7)}continue}
   if(o.h==='hard'){d.x=o.x+dx/q*(o.r+d.r);d.y=o.y+dy/q*(o.r+d.r);crash(g,dx/q,dy/q)}
   else if(o.cd<=0&&sp>25){o.cd=.8;o.sq=1;
-   if(o.h==='soft'){d.vx*=g.Z.soft;d.vy*=g.Z.soft;g.streak*=.4;g.zoo-=4;SND.soft();puff(g,o.x,o.y,9,o.k==='bush'?['#3f8d4c','#72b656','#e88aa6']:['#58b7d8','#f0d06a','#fff3dc'],70)}
+   if(o.h==='break'){g.rage=Math.min(TUNE.rageMax,g.rage+1);d.vx*=g.Z.light;d.vy*=g.Z.light;o.k='shards';o.h='deco';SND.smash();if(L.o)SND.hey();toast(L.o?'Owners are mad!':'Oops!',.9);puff(g,o.x,o.y,14,['#fff3dc','#4b7fb5','#e08256'],110);g.shake=3}
+   else if(o.h==='spill'){d.vx*=g.Z.light;d.vy*=g.Z.light;o.k='puddle';o.h='slick';o.r=13;soak(g,false)}
+   else if(o.h==='soft'){d.vx*=g.Z.soft;d.vy*=g.Z.soft;g.streak*=.4;g.zoo-=4;SND.soft();puff(g,o.x,o.y,9,o.k==='bush'?['#3f8d4c','#72b656','#e88aa6']:['#58b7d8','#f0d06a','#fff3dc'],70)}
    else{o.vx=d.vx*1.35-dx/q*20;o.vy=d.vy*1.35-dy/q*20;d.vx*=g.Z.light;d.vy*=g.Z.light;SND.light()}}}
  // meters and score
  const v=Math.hypot(d.vx,d.vy),f=v/L.max;d.s=v;
@@ -686,11 +714,11 @@ function step(g,dt){
  // owners
  g.fieldT-=dt;const re=g.fieldT<=0;if(re)g.fieldT=.18;
  for(const o of g.own){const dx=d.x-o.x,dy=d.y-o.y,q=Math.hypot(dx,dy);o.t-=dt;o.tt-=dt;
-  if(o.st==='wait'){o.h=Math.atan2(dy,dx);if(o.t<=0){o.st='run';SND.hey();toast(['Hey! Get back here!','Now there are two!','Everybody get the dog!','Even Grandma!'][o.i],1.1)}continue}
-  if(re||!o.F){let tx=d.x/T|0,ty=d.y/T|0;if(o.i&&q>90){const X=(d.x+d.vx*(o.i>1?1.5:.9))/T|0,Y=(d.y+d.vy*(o.i>1?1.5:.9))/T|0;if(X>0&&Y>0&&X<GW&&Y<GH&&g.walk[Y*GW+X]){tx=X;ty=Y}}o.F=field(g,tx,ty)}
+  if(o.st==='wait'){o.h=Math.atan2(dy,dx);if(o.t<=0){o.st='run';SND.hey();toast(['Hey! Get back here!','Cut them off!','Everybody get the dog!','Even Grandma!'][o.i],1.1)}continue}
+  if(re||!o.F){let tx=d.x/T|0,ty=d.y/T|0;if(o.i%2&&q>60&&v>40){const e=cutoff(g,o,L.own*(1+TUNE.rage*g.rage));tx=e[0]/T|0;ty=e[1]/T|0}o.F=field(g,tx,ty)}
   if(o.st==='run'){let ax=dx,ay=dy;const tx=o.x/T|0,ty=o.y/T|0;
    if(q>22){let bs=1e9,bx=tx,by=ty;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){if(!i&&!j)continue;const X=tx+i,Y=ty+j,n=Y*GW+X;if(!g.walk[n]||(i&&j&&(!g.walk[ty*GW+X]||!g.walk[Y*GW+tx])))continue;const w=o.F[n]+(i&&j?-.35:0);if(w<bs){bs=w;bx=X;by=Y}}ax=bx*T+8-o.x;ay=by*T+8-o.y}
-   const a=Math.atan2(ay,ax),V=L.own;const k=1-Math.exp(-9*dt);o.vx+=(Math.cos(a)*V-o.vx)*k;o.vy+=(Math.sin(a)*V-o.vy)*k;o.h=wrap(o.h+clamp(wrap(Math.atan2(o.vy,o.vx)-o.h),-7*dt,7*dt));o.run+=V*dt/16;
+   const a=Math.atan2(ay,ax),V=L.own*(1+TUNE.rage*g.rage);const k=1-Math.exp(-9*dt);o.vx+=(Math.cos(a)*V-o.vx)*k;o.vy+=(Math.sin(a)*V-o.vy)*k;o.h=wrap(o.h+clamp(wrap(Math.atan2(o.vy,o.vx)-o.h),-7*dt,7*dt));o.run+=V*dt/16;
    if(L.treats&&o.tt<=0&&q>75&&q<200&&sight(g,o,d)){o.st='toss';o.t=.35;o.tt=9+Math.random()*4}
    else if(q<52&&o.t<=0&&sight(g,o,d)){o.st='wind';o.t=.38}}
   else if(o.st==='toss'){o.vx*=.85;o.vy*=.85;o.h=Math.atan2(dy,dx);if(o.t<=0){o.st='run';for(const e of[0,.5,-.5,1,-1]){const x=o.x+Math.cos(o.h+e)*40,y=o.y+Math.sin(o.h+e)*40;if(!g.walk[(y/T|0)*GW+(x/T|0)]||gaps(g,x,y)[0]<1)continue;g.treats.push({x,y,fx:o.x,fy:o.y,fly:0,t:5.2,o:o.i});o.st='lure';o.t=4.2;SND.squeak();toast('Treat?',.7);break}}}
@@ -704,6 +732,8 @@ function step(g,dt){
  for(const p of g.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.94;p.vy*=.94;p.t-=dt}g.parts=g.parts.filter(p=>p.t>0);for(const p of g.marks)p[2]-=dt;while(g.marks[0]&&g.marks[0][2]<0)g.marks.shift();
  g.shake=Math.max(0,g.shake-dt*22);
  if(g.t<=0)return end('win');if(g.zoo<=0)return end('nap')}
+// The second and fourth owners don't chase. They run to where you're heading: the first point ahead they can reach before you.
+function cutoff(g,o,V){const d=g.dog;let x=d.x,y=d.y;for(let t=.1;t<=2.6;t+=.1){const X=d.x+d.vx*t,Y=d.y+d.vy*t,n=(Y/T|0)*GW+(X/T|0);if(!g.walk[n]||(g.dm[n]&&g.doors[g.dm[n]-1].c>=1))break;x=X;y=Y;if(Math.hypot(X-o.x,Y-o.y)*1.15/V<=t)break}return[x,y]}
 function sight(g,a,b){const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/6);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;const j=(y/T|0)*GW+(x/T|0);if(!g.walk[j]||(g.dm[j]&&g.doors[g.dm[j]-1].c>=1))return false}return true}
 
 /* ---------- drawing ---------- */
@@ -722,10 +752,12 @@ function draw(g,dt){const d=g.dog,b=g.b,top=($('hud').offsetHeight||110)/PX;
  if(g.spot){const o=g.spot,n=36;for(let i=0;i<n;i++){const a=i/n*TAU-Math.PI/2,full=i/n<o.p,w=g.time*(calm?0:1.2);const X=o.x+Math.cos(a)*24,Y=o.y+Math.sin(a)*24;R(S,'#2a1630',X-2,Y-2,5,5);R(S,full?'#dcf03f':'#fff3dc',X-1,Y-1,3,3);if(i<26){const e=i*.36+w,l=2+i*.62;R(S,'#dcf03f',o.x+Math.cos(e)*l-1,o.y+Math.sin(e)*l-1,2+(i>12),2+(i>12))}}}
  for(const o of g.cl){if(o===g.toy){if(g.held)continue;const p=calm?14:13+Math.sin(g.time*5)*2;for(let i=0;i<10;i++){const a=i/10*TAU+g.time;R(S,'#ffc2d6',o.x+Math.cos(a)*p,o.y+Math.sin(a)*p,2,2)}}const c=CL[o.k].c;if(o.sq>0&&!calm){const q=1+Math.sin(o.sq*9)*.18*o.sq,w=24*q,h=24/q;S.drawImage(c,Math.round(o.x-w/2),Math.round(o.y-h/2),Math.round(w),Math.round(h))}else if(o.r===13)S.drawImage(c,Math.round(o.x-16),Math.round(o.y-13),32,26);else S.drawImage(c,Math.round(o.x-12),Math.round(o.y-12))}
  for(const q of g.treats){const x=q.fx+(q.x-q.fx)*q.fly,y=q.fy+(q.y-q.fy)*q.fly,z=Math.sin(q.fly*Math.PI)*22;E(S,'rgba(30,12,34,.3)',x+1,y+3,6,3);if(q.fly>=1)for(let i=0;i<8;i++){const a=i/8*TAU-g.time*2;R(S,'#fff3dc',x+Math.cos(a)*13,y+Math.sin(a)*13,2,2)}S.drawImage(CL.treat.c,Math.round(x-12),Math.round(y-12-z))}
- for(const o of g.own){E(S,'rgba(30,12,34,.3)',o.x+1,o.y+3,9,8);spr(S,manSpr[o.i][o.st==='dive'||o.st==='down'||o.st==='toss'?2:o.st==='run'?(o.run|0)%2:0],o.h,o.x,o.y);if(o.st==='wind'){R(S,'#2a1630',o.x-3,o.y-27,6,13);R(S,'#e2452b',o.x-2,o.y-26,4,7);R(S,'#e2452b',o.x-2,o.y-18,4,3)}}
+ for(const o of g.own){E(S,'rgba(30,12,34,.3)',o.x+1,o.y+3,9,8);spr(S,manSpr[o.i][o.st==='dive'||o.st==='down'||o.st==='toss'?2:o.st==='run'?(o.run|0)%2:0],o.h,o.x,o.y);if(g.rage&&o.st!=='wind'){const b=calm?0:(g.time*5|0)%2;for(const e of[-1,1]){R(S,'#2a1630',o.x+e*8-3,o.y-19-b,6,6);R(S,'#e2452b',o.x+e*8-2,o.y-18-b,4,4);R(S,'#ff9a7a',o.x+e*8-1,o.y-17-b,2,2)}}if(o.st==='wind'){R(S,'#2a1630',o.x-3,o.y-27,6,13);R(S,'#e2452b',o.x-2,o.y-26,4,7);R(S,'#e2452b',o.x-2,o.y-18,4,3)}}
  E(S,'rgba(30,12,34,.3)',d.x+1,d.y+3,11*g.Z.k,6*g.Z.k);
  if(d.spin&&d.sv>=1&&d.aim!==null)for(let i=0;i<5;i++){const l=26+i*7;R(S,'#2a1630',d.x+Math.cos(d.aim)*l-2,d.y+Math.sin(d.aim)*l-2,5,5);R(S,'#dcf03f',d.x+Math.cos(d.aim)*l-1,d.y+Math.sin(d.aim)*l-1,3,3)}
  const f=d.stun>0?3:d.skid||Math.abs(d.lat)>45?2:d.spin||d.s>10?(d.run|0)%2:1;spr(S,dogSpr[store.size][store.coat][f],d.h,d.x,d.y);
+ if(g.wet>0){const z=g.Z.k,C=Math.cos(d.h),W=Math.sin(d.h),n=Math.ceil(g.wet*9);for(let i=0;i<n;i++){const a=[-8,-3,3,-6,0,7,-10,5,10][i]*z,b=[-2,3,-3,2,0,2,1,-1,-2][i]*z;R(S,g.muddy?(i&1?'#5f3f25':'#7f5633'):(i&1?'#8fd4ea':'#4b9fc4'),d.x+a*C-b*W-1,d.y+a*W+b*C-1,i%3?2:3,2)}
+  if(mode==='play'&&d.s>25&&Math.random()<g.wet*.35)puff(g,d.x-C*8,d.y-W*8,1,g.muddy?['#7f5633','#5f3f25']:['#8fd4ea','#58b7d8'],34)}
  if(g.held)S.drawImage(CL.toy.c,Math.round(d.x+Math.cos(d.h)*16*g.Z.k-12),Math.round(d.y+Math.sin(d.h)*16*g.Z.k-12));
  if(d.stun>0)for(let i=0;i<3;i++){const a=g.time*7+i*TAU/3;R(S,'#dcf03f',d.x+Math.cos(a)*11-1,d.y-13+Math.sin(a)*4,3,3)}
  if(d.s>L_fast(g)&&!calm){S.fillStyle='rgba(255,243,220,.65)';for(let i=0;i<4;i++){const l=18+Math.random()*14,a=Math.atan2(d.vy,d.vx),o=(i-1.5)*7;const x=d.x-Math.cos(a)*l-Math.sin(a)*o,y=d.y-Math.sin(a)*l+Math.cos(a)*o;for(let j=0;j<9;j++)S.fillRect((x-Math.cos(a)*j)|0,(y-Math.sin(a)*j)|0,1,1)}}
@@ -745,7 +777,7 @@ const GL=['111101101101111','010110010010111','111001111100111','111001111001111
 function num(s,x,y,a){S.globalAlpha=a;const w=s.length*8;let X=Math.round(x-w/2);const Y=Math.round(y-10);for(const ch of s){const m=ch==='+'?'000010111010000':GL[+ch];for(const pass of[0,1])for(let i=0;i<15;i++)if(m[i]==='1'){const p=X+i%3*2,q=Y+(i/3|0)*2;pass?R(S,'#dcf03f',p,q,2,2):R(S,'#2a1630',p-1,q-1,4,4)}X+=8}S.globalAlpha=1}
 const L_fast=g=>g.L.max*.78;
 let hudT=0;const txt=(e,s)=>{if(e.textContent!==s)e.textContent=s};
-function hud(g){txt($('score'),Math.floor(g.score).toLocaleString());txt($('mult'),g.mu>1?'x'+g.mu:'');txt($('tleft'),'Time '+Math.max(0,Math.ceil(g.t)));$('tim').firstChild.style.transform=`scaleX(${clamp(g.t/g.L.t,0,1)})`;$('zoo').firstChild.style.transform=`scaleX(${g.zoo/100})`;$('zoo').firstChild.style.background=g.zoo<30?'#ff5d4a':'';$('spd').firstChild.style.transform=`scaleX(${clamp(g.dog.s/g.L.max,0,1)})`;$('spin').classList.toggle('on',!!g.onSpot);txt($('lname'),g.held?`Toy held ${Math.floor(g.held)}s`:g.name);if(g.time>6)$('tip').hidden=true}
+function hud(g){txt($('score'),Math.floor(g.score).toLocaleString());txt($('mult'),g.mu>1?'x'+g.mu:'');txt($('tleft'),'Time '+Math.max(0,Math.ceil(g.t)));$('tim').firstChild.style.transform=`scaleX(${clamp(g.t/g.L.t,0,1)})`;$('zoo').firstChild.style.transform=`scaleX(${g.zoo/100})`;$('zoo').firstChild.style.background=g.zoo<30?'#ff5d4a':'';$('spd').firstChild.style.transform=`scaleX(${clamp(g.dog.s/g.L.max,0,1)})`;$('wetbox').hidden=!g.wet;if(g.wet){txt($('wetname'),g.muddy?'Muddy':'Wet');$('wet').firstChild.style.transform=`scaleX(${g.wet})`;$('wet').firstChild.style.background=g.muddy?'#b07a48':''}txt($('mad'),g.rage&&g.own.length?'Anger '+g.rage:'');$('spin').classList.toggle('on',!!g.onSpot);txt($('lname'),g.held?`Toy held ${Math.floor(g.held)}s`:g.name);if(g.time>6)$('tip').hidden=true}
 let toT=0;function toast(s,d=.8){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(toT);toT=setTimeout(()=>$('toast').classList.remove('on'),d*1000)}
 
 /* ---------- title picture ---------- */
