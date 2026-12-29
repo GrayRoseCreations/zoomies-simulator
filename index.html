@@ -40,7 +40,7 @@ button.alt{background:var(--cream);box-shadow:0 4px 0 #b99f7a}
 <canvas id="stage" aria-label="Game view"></canvas>
 <div id="hud" hidden>
  <div><span id="score" class="px">0</span><span id="mult" class="px"></span><div id="lname"></div></div>
- <div><button id="mute" class="alt" aria-label="Sound on or off">♪</button> <button id="pause" class="alt" aria-label="Pause">II</button></div>
+ <div><button id="mute" class="alt" aria-label="Sound and music">♪</button> <button id="pause" class="alt" aria-label="Pause">II</button></div>
  <div class="bars"><div><span id="tleft">Time</span><div class="bar" id="tim"><i></i></div></div><div>Zoomies<div class="bar" id="zoo"><i></i></div></div><div>Speed<div class="bar" id="spd"><i></i></div></div></div>
 </div>
 <div id="toast" role="status"></div>
@@ -66,6 +66,7 @@ h1{font-size:clamp(38px,10vw,64px);line-height:.95;margin:0 0 8px;font-weight:70
 .pick button[aria-pressed=true]{background:var(--deep);outline:3px solid var(--ball)}
 #dogs canvas{width:72px;height:48px}
 h2{font-size:22px;margin:0;font-weight:700}
+.vol{margin:8px 0 18px;gap:16px}.vol select{display:block;margin-top:4px;min-height:48px;min-width:130px;padding:8px 12px;font:600 16px Rubik,sans-serif;background:var(--cream);color:var(--deep);border:0;border-radius:4px}
 #title .btn{background:var(--deep);color:var(--cream);box-shadow:none;font:600 16px Rubik,sans-serif}
 #card{background:rgba(42,22,48,.72);display:grid;place-items:center;padding:16px}
 #card>div{background:var(--red);border:4px solid var(--deep);border-radius:6px;padding:22px;width:min(100%,420px)}
@@ -81,6 +82,8 @@ h2{font-size:22px;margin:0;font-weight:700}
   <h2>Difficulty</h2><div id="sizes" class="pick"></div><p id="stext"></p>
   <h2>Your dog</h2><div id="dogs" class="pick"></div>
   <h2>Levels</h2><div id="levels"></div>
+  <h2>Sound</h2>
+  <div class="row vol"><label for="v-sound">Sound effects <select id="v-sound"><option value="off">Off</option><option value="quiet">Quiet</option><option value="normal">Normal</option></select></label><label for="v-music">Music <select id="v-music"><option value="off">Off</option><option value="quiet">Quiet</option><option value="normal">Normal</option></select></label></div>
   <h2>How it handles</h2>
   <p>Drag anywhere to steer, or use the arrow keys or WASD. The faster you go, the wider you turn. Pull hard the other way and your dog has to skid to a stop before it can take off again. Rugs grip. Tile and puddles don't.</p>
   <p>Walls and big furniture stop you cold. Laundry and cushions slow you down. Shoes and balls go flying. Crashing or standing around drains your zoomies, and an empty bar means nap time.</p>
@@ -97,6 +100,255 @@ h2{font-size:22px;margin:0;font-weight:700}
 <div id="card" class="over" hidden><div role="dialog" aria-labelledby="ch"><h2 id="ch"></h2><p id="cp"></p><dl id="cd"></dl><div class="row"><button id="go"></button><button id="quit" class="alt">Levels</button></div></div></div>
 
 <script>
+/* ================= sound engine ================= */
+const Sound=(()=>{
+/*
+ * Sound effects and 8-bit music, made from simple waves, so there are no files to load.
+ * This is the engine every GrayRose Creations game shares. Only the songs below it belong to Zoomies.
+ */
+let context                      = null;
+let effects                  = null;
+let music                  = null;
+let hiss                     = null;
+const volumes = { effects: 1, music: 1 };
+
+function setVolumes(next                                    )       {
+  Object.assign(volumes, next);
+  if (!context) return;
+  effects .gain.setTargetAtTime(volumes.effects, context.currentTime, 0.02);
+  music .gain.setTargetAtTime(volumes.music, context.currentTime, 0.05);
+}
+const canPlay = () => context?.state === 'running' && volumes.effects > 0;
+
+/** Uses the given context for everything from now on. Tests pass one that renders to a file. */
+function attach(next              )       {
+  context = next;
+  const channel = (volume        ) => {
+    const gain = next.createGain();
+    gain.gain.value = volume;
+    gain.connect(next.destination);
+    return gain;
+  };
+  effects = channel(volumes.effects);
+  music = channel(volumes.music);
+  hiss = next.createBuffer(1, next.sampleRate, next.sampleRate);
+  const data = hiss.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+}
+
+// Browsers only allow sound after the first tap or key press.
+if (typeof window !== 'undefined') {
+  const wake = () => {
+    if (!context && 'AudioContext' in window) attach(new AudioContext());
+    if (context && context.state !== 'running') context.resume().catch(() => {});
+  };
+  for (const event of ['pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(event, wake, true);
+}
+
+// Sound effects
+
+function fade(start        , length        , volume        , to            = effects )           {
+  const gain = context .createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  gain.connect(to);
+  return gain;
+}
+/** A note that can slide from one pitch to another. Times are in seconds from now. */
+function note(from        , to        , at        , length        , volume = 0.3, type                 = 'square')       {
+  const start = context .currentTime + at;
+  const wave = context .createOscillator();
+  wave.type = type;
+  wave.frequency.setValueAtTime(from, start);
+  wave.frequency.exponentialRampToValueAtTime(to, start + length);
+  wave.connect(fade(start, length, volume));
+  wave.start(start);
+  wave.stop(start + length + 0.02);
+}
+/** A burst of noise, from a rumble (low pitch) to a hiss (high pitch). */
+function rush(from        , to        , at        , length        , volume = 0.4)       {
+  const start = context .currentTime + at;
+  const source = context .createBufferSource();
+  source.buffer = hiss;
+  source.loop = true;
+  const filter = context .createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 0.8;
+  filter.frequency.setValueAtTime(from, start);
+  filter.frequency.exponentialRampToValueAtTime(to, start + length);
+  source.connect(filter).connect(fade(start, length, volume));
+  source.start(start, Math.random() * 0.5);
+  source.stop(start + length + 0.02);
+}
+const tune = (pitches                   , gap        , length        , volume = 0.25, type                 = 'square', at = 0) =>
+  pitches.forEach((pitch, i) => note(pitch, pitch, at + i * gap, length, volume, type));
+
+// Music
+
+/**
+ * One line of music per bar, as words spread evenly over the bar: a note such as C#5, "-" to hold it, or "." for silence.
+ * Bass and chime lines use chord steps instead: 1, 3 and 5, or 8 for the 1 above. The chime counts from 0 up the chord.
+ * Drums: k is a kick, s a snare, h a hi-hat.
+ */
+
+const LETTERS                         = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const semitone = (name        ) => LETTERS[name[0] ]  + (name[1] === '#' ? 1 : name[1] === 'b' ? -1 : 0);
+/** The note's number, where 69 is A4. */
+function pitchOf(name        )         {
+  const pitch = semitone(name) + 12 * (Number(name[name.length - 1]) + 1);
+  if (!Number.isInteger(pitch)) throw new Error(`Unknown note ${name}`);
+  return pitch;
+}
+/** Root and the steps above it for names such as C, Am, G7 and Bdim. */
+function chordOf(name        )                                             {
+  const [, root, kind] = /^([A-G][#b]?)(m|7|dim)?$/.exec(name) ?? [];
+  if (!root) throw new Error(`Unknown chord ${name}`);
+  return { root: (semitone(root) + 12) % 12, steps: kind === 'm' ? [0, 3, 7] : kind === 'dim' ? [0, 3, 6] : kind === '7' ? [0, 4, 7, 10] : [0, 4, 7] };
+}
+const hertz = (pitch        ) => 440 * 2 ** ((pitch - 69) / 12);
+
+/** A square wave with a narrower pulse has the thin, reedy sound of old game consoles. */
+const pulses = new WeakMap                                             ();
+function pulse(width        )               {
+  // A wave only works in the context it was made in.
+  const made = pulses.get(context ) ?? new Map                      ();
+  pulses.set(context , made);
+  let wave = made.get(width);
+  if (!wave) {
+    const real = new Float32Array(32);
+    for (let n = 1; n < real.length; n++) real[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * width);
+    wave = context .createPeriodicWave(real, new Float32Array(32));
+    made.set(width, wave);
+  }
+  return wave;
+}
+
+function tone(output           , pitch        , start        , length        , volume        , width                     )       {
+  const wave = context .createOscillator();
+  if (width === 'triangle') wave.type = 'triangle';
+  else wave.setPeriodicWave(pulse(width));
+  wave.frequency.value = hertz(pitch);
+  const gain = context .createGain();
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.008);
+  gain.gain.linearRampToValueAtTime(volume * 0.6, start + Math.max(0.03, length * 0.7));
+  gain.gain.linearRampToValueAtTime(0, start + length);
+  wave.connect(gain).connect(output);
+  wave.start(start);
+  wave.stop(start + length + 0.01);
+}
+
+function drum(output           , kind        , start        )       {
+  if (kind === 'k') {
+    const wave = context .createOscillator();
+    wave.type = 'triangle';
+    wave.frequency.setValueAtTime(160, start);
+    wave.frequency.exponentialRampToValueAtTime(45, start + 0.1);
+    wave.connect(fade(start, 0.14, 0.24, output));
+    wave.start(start);
+    wave.stop(start + 0.16);
+    return;
+  }
+  const source = context .createBufferSource();
+  source.buffer = hiss;
+  const filter = context .createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = kind === 's' ? 1400 : 7000;
+  source.connect(filter).connect(fade(start, kind === 's' ? 0.12 : 0.04, kind === 's' ? 0.09 : 0.035, output));
+  source.start(start, Math.random() * 0.5, 0.2);
+}
+
+/** Every note in a line, with when it starts and how long it is held, both as part of the bar. */
+function readLine(line        , swing = 0)                                                 {
+  const words = line.trim().split(/\s+/);
+  const when = (i        ) => (i + (swing && i % 2 === 1 ? swing : 0)) / words.length;
+  return words.flatMap((word, i) => {
+    if (word === '-' || word === '.') return [];
+    let end = i + 1;
+    while (words[end] === '-') end++;
+    return [{ word, at: when(i), length: when(end) - when(i) }];
+  });
+}
+
+function playBar(song      , count        , start        , output           )       {
+  const index = count % song.chords.length;
+  // Four times through before it repeats exactly: plain, fuller, lead resting for the first half, fuller.
+  const pass = Math.floor(count / song.chords.length) % 4;
+  const isResting = pass === 2 && index < song.chords.length / 2;
+  const { root, steps } = chordOf(song.chords[index] );
+  const from =     (lines              ) => lines[index % lines.length] ;
+  const read = (line        ) => readLine(line, song.swing).map(({ word, at, length }) => ({ word, start: start + at * song.bar, length: length * song.bar }));
+
+  if (!isResting) for (const n of read(song.lead[index] )) {
+    const pitch = pitchOf(n.word);
+    tone(output, pitch, n.start, n.length * 0.92, 0.075, pass % 2 === 1 ? 0.5 : 0.25);
+    tone(output, pitch, n.start + song.bar * 0.1875, n.length * 0.8, 0.018, 0.25);
+  }
+  for (const n of read(from(song.bass))) {
+    const step = { 1: 0, 3: steps[1] , 5: steps[2] , 8: 12 }[n.word                         ];
+    // Keeps the bass between E2 and D#3.
+    tone(output, 40 + ((root + 8) % 12) + step, n.start, n.length * 0.9, 0.15, 'triangle');
+  }
+  for (const n of read(from(song.chime))) {
+    const step = Number(n.word);
+    tone(output, 60 + root - (root > 6 ? 12 : 0) + steps[step % steps.length]  + 12 * Math.floor(step / steps.length), n.start, n.length * 0.6, isResting ? 0.045 : 0.022, 0.125);
+  }
+  for (const n of read(from(song.drums))) for (const kind of n.word) drum(output, kind, n.start);
+}
+
+let wanted              = null;
+let playing                                                                       = null;
+
+/** Changes the music. The same song keeps going without a break. */
+function setSong(song             )       { wanted = song; }
+
+function stopSong()       {
+  if (!playing) return;
+  const { output } = playing;
+  output.gain.setTargetAtTime(0, context .currentTime, 0.08);
+  setTimeout(() => output.disconnect(), 600);
+  playing = null;
+}
+function keepPlaying()       {
+  if (context?.state !== 'running') return;
+  const song = volumes.music > 0 && !document.hidden ? wanted : null;
+  if (playing && playing.song !== song) stopSong();
+  if (!song) return;
+  const now = context.currentTime;
+  if (!playing) {
+    const output = context.createGain();
+    output.connect(music );
+    playing = { song, output, next: now + 0.15, count: 0 };
+  }
+  // A busy device can fall behind. Carry on from now instead of rushing to catch up.
+  if (playing.next < now) playing.next = now + 0.05;
+  while (playing.next < now + 0.6) {
+    playBar(song, playing.count++, playing.next, playing.output);
+    playing.next += song.bar;
+  }
+}
+if (typeof window !== 'undefined') setInterval(keepPlaying, 150);
+return{setVolumes,setSong,canPlay,attach,playBar,readLine,pitchOf,wake:()=>{if(!context&&'AudioContext' in window)attach(new AudioContext());if(context&&context.state!=='running')context.resume().catch(()=>{})},get context(){return context},get effects(){return effects},get hiss(){return hiss}};
+})();
+
+/* ---------- Zoomies songs. One line per bar; "-" holds a note, "." is a rest ---------- */
+const CHASE={bar:1.28,
+ chords:['C','C','F','G7','C','A7','D7','G7','Am','E7','Am','D7','F','F#dim','C','G7'],
+ lead:[
+  'E5 G5 E5 C5 D#5 E5 G5 -','A5 G5 E5 C5 D5 C5 A4 -','F5 A5 F5 C5 E5 F5 A5 -','B5 A5 G5 F5 D5 B4 G4 -',
+  'C5 E5 G5 C6 B5 C6 G5 .','C#5 E5 A5 G5 E5 C#5 A4 .','D5 F#5 A5 D5 F#5 A5 C6 -','B5 A#5 A5 G#5 G5 F#5 F5 E5 D5 C#5 C5 B4 G4 . G4 .',
+  'A4 C5 E5 A5 . A5 G#5 A5','B4 D5 E5 G#5 . G#5 F#5 G#5','C6 B5 A5 E5 C5 E5 A5 -','F#5 A5 C6 A5 F#5 D5 C5 -',
+  'A5 . A5 C6 A5 F5 C5 F5','A5 . A5 C6 A5 F#5 C5 D#5','G5 E5 C5 E5 G5 C6 E6 -','D6 B5 G5 F5 D5 B4 G4 .'],
+ bass:['1 . 5 . 1 . 5 .','1 . 5 . 1 3 5 .'],
+ chime:['. 1 . 2 . 1 . 2','. 2 . 1 . 2 1 2'],
+ drums:['k h s h k h s h','k h s h k k s h','k h s h k h s h','k h s h k s s s']};
+const STROLL={bar:1.8,swing:.33,
+ chords:['C','Am','F','G7','C','A7','F','G7'],
+ lead:['G4 C5 E5 . D#5 E5 C5 .','A4 C5 E5 . D5 C5 A4 .','F5 . A5 F5 C5 . A4 C5','B4 D5 F5 . E5 D5 B4 .','E5 G5 . E5 C5 . G4 .','C#5 E5 . G5 E5 . C#5 .','A5 G5 F5 C5 D5 . F5 .','G5 F5 D5 B4 G4 - . .'],
+ bass:['1 . . . 5 . . .','1 . . . 5 . 3 .'],chime:['. . 1 . . . 2 .'],drums:['k h s h k h s h']};
+
+/* ================= the game ================= */
 {
 const $=i=>document.getElementById(i),T=16,GW=96,GH=64,TAU=Math.PI*2;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+Math.PI)%TAU;return(a<0?a+TAU:a)-Math.PI};
@@ -335,11 +587,15 @@ const Q=new Int32Array(GW*GH);
 function field(g,tx,ty){const F=new Float32Array(GW*GH).fill(1e4);let a=0,b=0;const s=ty*GW+tx;F[s]=0;Q[b++]=s;while(a<b){const i=Q[a++];for(const d of[1,-1,GW,-GW]){const n=i+d;if(g.walk[n]&&F[n]===1e4){F[n]=F[i]+1;Q[b++]=n}}}return F}
 
 /* ---------- sound ---------- */
-let AC=null,noise=null,skidG=null;
-function audio(){if(AC){AC.resume?.().catch(()=>{});return}try{AC=new(window.AudioContext||window.webkitAudioContext)();noise=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
- const s=AC.createBufferSource();s.buffer=noise;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1900;f.Q.value=5;skidG=AC.createGain();skidG.gain.value=0;s.connect(f).connect(skidG).connect(AC.destination);s.start()}catch{AC=null}}
-const tone=(f,f2,d,ty='square',v=.06,at=0)=>{if(!AC||store.mute)return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)};
-const hiss=(d,f,v)=>{if(!AC||store.mute)return;const t=AC.currentTime,s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;b.type='lowpass';b.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(b).connect(g).connect(AC.destination);s.start(t,Math.random()*.5,d)};
+let AC=null,skidG=null;
+function audio(){Sound.wake();if(AC||!Sound.context)return;AC=Sound.context;const s=AC.createBufferSource();s.buffer=Sound.hiss;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1900;f.Q.value=5;skidG=AC.createGain();skidG.gain.value=0;s.connect(f).connect(skidG).connect(Sound.effects);s.start()}
+const tone=(f,f2,d,ty='square',v=.06,at=0)=>{if(!AC||!Sound.canPlay())return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(Sound.effects);o.start(t);o.stop(t+d)};
+const hiss=(d,f,v)=>{if(!AC||!Sound.canPlay())return;const t=AC.currentTime,s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=Sound.hiss;b.type='lowpass';b.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(b).connect(g).connect(Sound.effects);s.start(t,Math.random()*.5,d)};
+/* Volume choices are shared with the other GrayRose Creations games */
+const LOUD={off:0,quiet:.35,normal:1},levels={sound:'normal',music:'normal',isMuted:!!store.mute};
+try{const q=JSON.parse(localStorage.getItem('grayrose-audio')||'{}');for(const k of['sound','music'])if(q[k]in LOUD)levels[k]=q[k];if(typeof q.isMuted==='boolean')levels.isMuted=q.isMuted}catch{}
+function setLevels(c){Object.assign(levels,c);Sound.setVolumes({effects:levels.isMuted?0:LOUD[levels.sound],music:levels.isMuted?0:LOUD[levels.music]});if(c)try{localStorage.setItem('grayrose-audio',JSON.stringify(levels))}catch{}
+ $('mute').style.opacity=levels.isMuted?.45:1;$('mute').setAttribute('aria-pressed',!levels.isMuted);for(const k of['sound','music'])$('v-'+k).value=levels.isMuted?'off':levels[k]}
 const SND={paw(){hiss(.03,1400,.07)},bonk(){tone(170,45,.28,'triangle',.35);hiss(.15,700,.3)},soft(){hiss(.18,500,.3)},light(){tone(420,820,.1,'triangle',.12)},hey(){tone(330,250,.16,'sawtooth',.05);tone(290,200,.2,'sawtooth',.05,.17)},bark(){tone(520,240,.09,'sawtooth',.1);tone(560,240,.1,'sawtooth',.1,.15)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.16,'square',.05,i*.1))},lose(){[392,330,262].forEach((f,i)=>tone(f,f*.96,.24,'triangle',.14,i*.2))},squeak(){tone(900,1700,.09,'sine',.14);tone(1500,1000,.09,'sine',.1,.1)},munch(){hiss(.06,2600,.22);tone(500,900,.12,'square',.05,.08)},near(){tone(880,1320,.07,'square',.035)},spin(){[660,880,1100,1320].forEach((f,i)=>tone(f,f,.08,'square',.045,i*.06))},launch(){tone(260,1400,.28,'sawtooth',.07);hiss(.25,2400,.2)},slam(){tone(130,60,.18,'square',.16);hiss(.12,900,.35)},up(){tone(660,990,.1,'square',.04)}};
 
 /* ---------- simulation ---------- */
@@ -519,23 +775,23 @@ function poster(t){const f=calm?1:(t*5|0)%2,sh=calm?0:t*130;
 
 /* ---------- menus and flow ---------- */
 const paint=()=>{[...$('dogs').querySelectorAll('canvas')].forEach((c,i)=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,40,27);x.drawImage(dogSpr[1][i][0][0],-10,-16)});[...$('sizes').querySelectorAll('canvas')].forEach((c,i)=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,48,40);x.drawImage(dogSpr[i][store.coat][0][0],-6,-10)});$('stext').textContent=SIZES[store.size].t};
-function menu(){mode='title';G=null;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('tip').hidden=true;
+function menu(){mode='title';Sound.setSong(STROLL);G=null;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('tip').hidden=true;
  const st=prog(),n=Math.min(st.open,LEVELS.length);$('sizes').innerHTML=SIZES.map((k,i)=>`<button data-z="${i}" aria-pressed="${i===store.size}"><canvas width="48" height="40"></canvas>${k.n}<small>${k.d}</small></button>`).join('');$('play').textContent=n>1?'Play level '+n:'Play';
  const sum=Object.values(st.best).reduce((a,b)=>a+b,0);$('total').textContent=sum?'Total best '+sum.toLocaleString():'';
  $('levels').innerHTML=LEVELS.map((l,i)=>`<button data-l="${i}" class="${i+1===n?'now':''}" ${i>=st.open?'disabled':''} aria-label="Level ${i+1}, ${l.n}">${i+1}<small>${st.best[i]?st.best[i].toLocaleString():i>=st.open?'locked':'new'}</small></button>`).join('');
  $('dogs').innerHTML=COATS.map((k,i)=>`<button data-d="${i}" aria-pressed="${i===store.coat}"><canvas width="40" height="27"></canvas>${k.n}</button>`).join('');
  paint()}
-function start(i){audio();input.on=false;input.x=input.y=0;G=build(i);const g=G;const b=g.b;g.cam=[g.dog.x,g.dog.y];g.mu=1;for(let n=0;n<40;n++)draw(g,.05);$('title').hidden=true;$('card').hidden=true;$('hud').hidden=false;g.name=`Level ${i+1}: ${g.L.n}`;$('spin').hidden=!g.L.spots;$('tip').hidden=!g.L.tip;$('tip').firstChild.textContent=g.L.tip||'';input.spin=false;mode='play';document.activeElement?.blur?.();toast(g.L.o?'Zoomies!':'Run!',.9);SND.bark()}
-let next=null;
+function start(i){audio();input.on=false;input.x=input.y=0;G=build(i);const g=G;const b=g.b;g.cam=[g.dog.x,g.dog.y];g.mu=1;for(let n=0;n<40;n++)draw(g,.05);$('title').hidden=true;$('card').hidden=true;$('hud').hidden=false;g.name=`Level ${i+1}: ${g.L.n}`;$('spin').hidden=!g.L.spots;$('tip').hidden=!g.L.tip;$('tip').firstChild.textContent=g.L.tip||'';input.spin=false;mode='play';CHASE.bar=1.28;Sound.setSong(CHASE);document.activeElement?.blur?.();toast(g.L.o?'Zoomies!':'Run!',.9);SND.bark()}
+let next=null,songT=0;
 function card(h,p,rows,go,fn){$('ch').textContent=h;$('cp').textContent=p;$('cd').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');$('go').textContent=go;next=fn;$('card').hidden=false;$('go').focus({preventScroll:true})}
-function end(why){const g=G,i=g.li,fin=i===LEVELS.length-1;if(mode!=='play')return;$('tip').hidden=true;input.spin=false;const parts=[['Running','run'],['Close calls','near'],['Spins','spin'],['Toy','toy'],['Treats','treat'],['Doors burst','door']].filter(p=>g.pt[p[1]]>=1).map(p=>[p[0],Math.floor(g.pt[p[1]]).toLocaleString()]);mode='over';input.on=false;if(skidG)skidG.gain.value=0;
+function end(why){const g=G,i=g.li,fin=i===LEVELS.length-1;if(mode!=='play')return;$('tip').hidden=true;input.spin=false;const parts=[['Running','run'],['Close calls','near'],['Spins','spin'],['Toy','toy'],['Treats','treat'],['Doors burst','door']].filter(p=>g.pt[p[1]]>=1).map(p=>[p[0],Math.floor(g.pt[p[1]]).toLocaleString()]);mode='over';Sound.setSong(null);clearTimeout(songT);songT=setTimeout(()=>{if(mode==='over')Sound.setSong(STROLL)},1400);input.on=false;if(skidG)skidG.gain.value=0;
  const n=Math.floor(g.score);
  if(why==='win'){const st=prog(),z=Math.round(g.zoo)*5,cl=g.bonks?0:500,tot=n+z+cl,rec=tot>(st.best[i]||0);if(rec)st.best[i]=tot;st.open=Math.max(st.open,Math.min(LEVELS.length,i+2));save();SND.win();
   card(fin?'Good dog. Best dog.':'Zoomies complete!',fin?'You ran the whole property. Go back and beat your scores.':`Up next: ${LEVELS[i+1].n}.`,[...parts,['Zoomies left',z],['No bonks',cl],[rec?'Total (new best)':'Total',tot.toLocaleString()]],fin?'Run it again':'Next level',()=>start(fin?i:i+1))}
  else{SND.lose();card(why==='caught'?'Caught!':'Nap time',why==='caught'?'Scooped up mid-zoom. When an owner winds up to dive, change direction.':'You ran out of zoomies. Keep your speed up to refill the bar.',[['Time left',Math.ceil(g.t)+'s'],...parts,['Total this run',n.toLocaleString()]],'Try again',()=>start(i))}}
-function pause(){if(mode==='play'){mode='pause';input.spin=false;if(skidG)skidG.gain.value=0;card('Paused',G.L.n,[],'Keep running',()=>{$('card').hidden=true;mode='play';last=performance.now()})}else if(mode==='pause')next()}
+function pause(){if(mode==='play'){mode='pause';Sound.setSong(null);input.spin=false;if(skidG)skidG.gain.value=0;card('Paused',G.L.n,[],'Keep running',()=>{$('card').hidden=true;mode='play';Sound.setSong(CHASE);last=performance.now()})}else if(mode==='pause')next()}
 $('go').onclick=()=>{audio();next?.()};$('quit').onclick=menu;$('pause').onclick=pause;$('play').onclick=()=>start(Math.min(prog().open,LEVELS.length)-1);
-const mu=()=>{$('mute').style.opacity=store.mute?.45:1;$('mute').setAttribute('aria-pressed',store.mute)};$('mute').onclick=()=>{store.mute=!store.mute;save();mu()};mu();
+$('mute').onclick=()=>setLevels({isMuted:!levels.isMuted});for(const k of['sound','music'])$('v-'+k).onchange=e=>{const c=levels.isMuted?{sound:'off',music:'off'}:{};setLevels({...c,[k]:e.target.value,isMuted:false})};setLevels();
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)start(+b.dataset.l)};
 $('dogs').onclick=e=>{const b=e.target.closest('button');if(b){store.coat=+b.dataset.d;save();[...$('dogs').children].forEach((c,i)=>c.setAttribute('aria-pressed',i===store.coat));paint()}};
 $('sizes').onclick=e=>{const b=e.target.closest('button');if(b){const y=$('title').scrollTop;store.size=+b.dataset.z;save();menu();$('title').scrollTop=y;$('sizes').children[store.size].focus({preventScroll:true})}};
@@ -551,9 +807,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='pl
 let last=performance.now(),acc=0;const H=1/120;
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;
  if(mode==='title'){if($('title').scrollTop<innerHeight*.5)poster(n/1000)}
- else if(G){if(mode==='play'){acc+=dt;while(acc>=H&&mode==='play'){acc-=H;step(G,H)}}draw(G,mode==='play'?dt:0);hud(G);if(skidG&&mode==='play')skidG.gain.value=store.mute?0:(G.slide||0)*.16}
+ else if(G){if(mode==='play'){acc+=dt;while(acc>=H&&mode==='play'){acc-=H;step(G,H)}}if(mode==='play'){const near=G.own.some(o=>o.st!=='wait'&&Math.hypot(o.x-G.dog.x,o.y-G.dog.y)<110);CHASE.bar=(G.t<10?1.02:near?1.14:1.28)*(1-.08*G.li/49)}
+  draw(G,mode==='play'?dt:0);hud(G);if(skidG&&mode==='play')skidG.gain.value=(G.slide||0)*.16}
  requestAnimationFrame(loop)}
 menu();requestAnimationFrame(loop);
-window.zoomies={SIZES,build,step,start,store,input,LEVELS,get G(){return G},set G(v){G=v},get mode(){return mode},set mode(v){mode=v},menu};
+window.zoomies={levels,SIZES,build,step,start,store,input,LEVELS,get G(){return G},set G(v){G=v},get mode(){return mode},set mode(v){mode=v},menu};
 }
 </script></body></html>
