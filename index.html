@@ -36,7 +36,10 @@ button.alt{background:var(--cream);box-shadow:0 4px 0 #b99f7a}
 #toast.on{opacity:1;transition:none}
 #spin{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;opacity:.5;touch-action:none;font-size:22px;background:radial-gradient(circle at 38% 28%,#f8ffb0,#dcf03f 45%,#a9bb22);box-shadow:0 5px 0 #74821a,0 10px 16px #0005,inset 0 0 0 4px #ffffff55}
 #spin.on{opacity:1;outline:5px solid #fff}
-#tip{position:fixed;left:16px;right:126px;bottom:max(30px,env(safe-area-inset-bottom));pointer-events:none}
+#boost{position:fixed;right:max(24px,env(safe-area-inset-right));bottom:calc(max(26px,env(safe-area-inset-bottom)) + 108px);width:80px;height:80px;border-radius:50%;opacity:.62;touch-action:none;padding:0;font-size:19px;color:#fff;text-shadow:0 2px 0 #7a2410;background:radial-gradient(circle at 38% 28%,#ffc08a,#ff7a4d 45%,#d1431f);box-shadow:0 5px 0 #8c2a12,0 10px 16px #0005,inset 0 0 0 4px #ffffff55;overflow:hidden}
+#boost::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#2a1630dd calc(var(--w,0)*1turn),#0000 0)}
+#boost span{position:relative}#boost.low{filter:grayscale(.85) brightness(.75)}
+#tip{position:fixed;left:16px;right:130px;bottom:max(30px,env(safe-area-inset-bottom));pointer-events:none}
 #tip span{display:inline-block;background:var(--deep);padding:10px 14px;border-radius:4px;max-width:44ch}
 </style>
 <canvas id="stage" aria-label="Game view"></canvas>
@@ -46,7 +49,8 @@ button.alt{background:var(--cream);box-shadow:0 4px 0 #b99f7a}
  <div class="bars"><div><span id="tleft">Time</span><div class="bar" id="tim"><i></i></div></div><div>Zoomies<div class="bar" id="zoo"><i></i></div></div><div>Speed<div class="bar" id="spd"><i></i></div></div><div id="wetbox" hidden><span id="wetname">Wet</span><div class="bar" id="wet"><i></i></div></div></div>
 </div>
 <div id="toast" role="status"></div>
-<button id="spin" hidden>Spin</button>
+<button id="boost" hidden aria-label="Boost"><span>Boost</span></button>
+<button id="spin" hidden>Jump</button>
 <div id="tip" hidden><span></span></div>
 
 <style>
@@ -91,13 +95,15 @@ h2{font-size:22px;margin:0;font-weight:700}
   <h2>How it handles</h2>
   <p>Drag anywhere to steer, or use the arrow keys or WASD. The faster you go, the wider you turn. Pull hard the other way and your dog has to skid to a stop before it can take off again. Rugs grip. Tile and puddles don't.</p>
   <p>Walls and big furniture stop you cold. Laundry and cushions slow you down. Shoes and balls go flying. Crashing or standing around drains your zoomies, and an empty bar means nap time.</p>
+  <p><b>Boost:</b> tap Boost (or press E) for a quick burst to get past an owner. It uses up as much of your zoomies as a crash, then needs 8 seconds to recharge.</p>
+  <p><b>Jump:</b> tap Jump (or the space bar). You can land on sofas and beds and run right across them. Every other piece of furniture still stops you. A jump also clears puddles, laundry and small toys. Owners can dive onto the bed after you, so don't stay long.</p>
   <p><b>Mud and water:</b> puddles, mud, the pool and knocked-over buckets soak you, and you slide more until you're dry. Run near top speed to empty the wet bar. Get wet again and it refills.</p>
   <p><b>Breakables:</b> smashing vases, lamps, plates, planters or trash cans makes the owners angry. Each one speeds them up a little for the rest of the level.</p>
   <p><b>Cut off:</b> on harder levels a second owner runs to where you're heading instead of chasing you. Change direction to fool them.</p>
   <h2>Ways to score</h2>
   <p><b>Speed:</b> the faster you run, the faster points add up. Staying fast builds a multiplier up to x5, and it boosts every bonus below.</p>
   <p><b>Close calls:</b> just miss a wall or furniture at speed. The smaller the gap, the bigger the bonus. Dodging an owner's dive counts too.</p>
-  <p><b>Spin spots:</b> run to the marked circle and hold Spin (or the space bar) until the ring fills. Once you're at full spin, let go while steering and you launch at top speed.</p>
+  <p><b>Spin spots:</b> run to the marked circle and the Jump button turns into Spin. Hold it (or the space bar) until the ring fills. Once you're at full spin, let go while steering and you launch at top speed.</p>
   <p><b>Toy:</b> grab the squeaky bone. It trickles in points for as long as you hold it, and a bonk sends it flying.</p>
   <p><b>Treats:</b> from level 7, owners toss treats near themselves to lure you in. Blow past at full speed and you get the treat. Go slowly and they get you. You can't eat with your mouth full, so you drop the toy. A treat is worth far more, so grab it and come back for the toy.</p>
   <p><b>Doors:</b> from level 8, owners shut doors to trap you. Find another way out, slip through before it closes, or hit it at high speed to burst through for points.</p>
@@ -372,13 +378,16 @@ const TUNE={
  brake:190,         // slowdown while skidding to reverse
  bonk:85, scrape:32,// impact speeds for a full stop and for a scrape
  stun:.65,
- grip:{wood:.8,tile:.55,carpet:1.3,rug:1.4,concrete:1,grass:1,deck:.85,puddle:.1,pool:.5,mud:.3},
+ grip:{wood:.8,tile:.55,carpet:1.3,rug:1.4,concrete:1,grass:1,deck:.85,puddle:.1,pool:.5,mud:.3,air:.3},
  near:[[3,100,'Whisker close!'],[7,50],[13,20]], // gap in pixels, points, label
  spinTime:1.8,spinUp:.9,doorShut:7,doorWait:12,spinPts:200,spinRate:60,
  toyRate:4,toyGrow:.5,toyMax:12,            // points a second, growth a second, cap
  treat:200,
  wetSlide:.76,dryTime:3.2,dryAt:.75,          // grip lost when soaked, seconds at full speed to dry, share of top speed that counts
- rage:.05,rageMax:6
+ rage:.05,rageMax:6,
+ boostTop:1.45,boostTime:.6,boostWait:8,     // boost: share of top speed, how long it lasts, seconds until the next one
+ jump:130,fall:500,                         // jump strength and gravity
+ perch:{sofa:11,bedd:12}                    // the only furniture a dog can jump on, and how high the seat is
 };
 /* Dog sizes. Everything multiplies the numbers above; r is the dog's body radius, burst the share of top speed that breaks a shut door */
 const SIZES=[
@@ -440,11 +449,13 @@ const AT={k:[30,30],l:[21,28],y:[50,51],e:[74,52],g:[50,16],h:[22,17],s:[74,34],
 ['Flooded kitchen','kplhy',75,4,'wet'],['Hide and seek','lhbtfk',75,3,'night'],['Every toy we own','ykpl',80,4,'toys'],['East wing blackout','sdgpe',80,4,'night'],['Pillow fight','hbtflk',80,4,'laundry'],
 ['Rainy day','klhbtfgpds',80,4,'wet'],['Storm at night','yesp',85,4,'night'],['The big clean','hbtfgdlkps',85,4,'pots'],['Midnight zoomies','ylkhbtfgpds',90,4,'night'],['The greatest zoomies ever','yelkhbtfgpds',100,4,'']]
 .forEach(([n,q,t,o,w])=>{const rooms=[...q].map(k=>C[k]),area=rooms.reduce((a,k)=>a+ROOMS[k].r[2]*ROOMS[k].r[3],0);const out=/[ye]/.test(q);LEVELS.push({n,rooms,at:AT[q[0]],t:out?t:Math.min(t,area<1450?55:70),o:Math.min(o,area<1500?2:area<2050?3:4),w,ez:out?11:25,c:Math.round(area*(w==='night'?.019:w==='pots'?.021:.025))})})}
+const MOVES='New: Jump gets you onto beds and sofas. Boost is a quick burst that costs some zoomies.';
 LEVELS[7].tip='New: owners can shut doors to trap you. Hit a shut door at high speed to burst through.';
 LEVELS[21].tip='New: lights out. Watch for the flashlights.';
 LEVELS[5].c=15;LEVELS[8].c=40;
-LEVELS[0].tip='Skim past furniture without touching it for close call points.';
-LEVELS[1].tip='New: run to the glowing circle, then hold Spin (or the space bar).';
+LEVELS[0].tip=MOVES;
+LEVELS[8].tip='Skim past furniture without touching it for close call points.';
+LEVELS[1].tip='New: run to the glowing circle. Jump turns into Spin there, so hold it (or the space bar).';
 LEVELS[2].tip='New: grab the squeaky bone for a trickle of points. A bonk knocks it loose!';
 LEVELS[3].tip='New: mud and water make you slide. Run at full speed to dry off.';
 LEVELS[4].tip='New: smash something breakable and the owners get madder and faster.';
@@ -489,7 +500,7 @@ function build(li){
  const skip=n=>{while(n-->0)rnd()};for(let i=0;i<GW*GH;i++){const f=g.floor[i];if(f==='concrete'){if(rnd()<.2)skip(2)}else if(f==='carpet')skip(10);else if(f==='grass'){if(rnd()<.5)skip(4);skip(1)}}
  for(const r of g.rug)skip(r[4]==='pool'?18:r[4]==='mud'?14:0);
  for(const f of FURN){const[k,tx,ty,w,h]=f;if(!inAct(tx,ty))continue;
-  g.rects.push([tx*T+1,ty*T+(k==='tree'?2:1),w*T-2,h*T-2]);for(let j=0;j<h;j++)for(let i=0;i<w;i++)g.walk[(ty+j)*GW+tx+i]=0}
+  g.rects.push([tx*T+1,ty*T+(k==='tree'?2:1),w*T-2,h*T-2,k in TUNE.perch?k:'']);for(let j=0;j<h;j++)for(let i=0;i<w;i++)g.walk[(ty+j)*GW+tx+i]=0}
  // clutter: seeded, so a level can be learned
  const cells=[];for(let i=0;i<GW*GH;i++)if(g.walk[i])cells.push(i);const used=[];
  for(let n=0,tr=0;n<L.c&&tr<3000;tr++){const i=cells[rnd()*cells.length|0],tx=i%GW,ty=i/GW|0;let free=0;for(let q=-1;q<2;q++)for(let p=-1;p<2;p++)free+=g.walk[(ty+q)*GW+tx+p];
@@ -502,7 +513,7 @@ function build(li){
    else if(CL[k].h!=='hard'&&q<.32)k=out?'mudhole':v<.65?'bucket':'bowl'}
   if(CL[k].h==='hard'&&free<9)continue;
   used.push([tx,ty]);n++;const o={k,h:CL[k].h,r:CL[k].r,x:tx*T+8,y:ty*T+8,vx:0,vy:0,cd:0,sq:0};g.cl.push(o);if(o.h==='hard')g.walk[i]=0}
- g.dog={x:L.at[0]*T+8,y:L.at[1]*T+8,vx:0,vy:0,h:0,s:0,r:Z.r,sv:0,run:0,stun:0,skid:false,cd:0,lat:0,frame:0};
+ g.dog={x:L.at[0]*T+8,y:L.at[1]*T+8,vx:0,vy:0,h:0,s:0,r:Z.r,sv:0,run:0,stun:0,skid:false,cd:0,lat:0,frame:0,z:0,vz:0,gz:0,up:null,boost:0,wait:0};
  const F=field(g,L.at[0],L.at[1]);const far=cells.filter(i=>g.walk[i]&&F[i]<9999).sort((p,q)=>F[q]-F[p]);
  for(let i=0;i<L.o;i++){const c=far[i?Math.floor(far.length*.35):4]??far[0];g.own.push({x:c%GW*T+8,y:(c/GW|0)*T+8,h:0,vx:0,vy:0,st:'wait',t:3+i*4,w:0,i,run:0,F:null,tt:5+i*3,md:99,room:0})}
  g.free=far.filter(i=>{for(let q=-1;q<2;q++)for(let p=-1;p<2;p++)if(!g.walk[i+q*GW+p])return false;return true});
@@ -512,7 +523,11 @@ function build(li){
  g.cam=[g.dog.x,g.dog.y];return g}
 function newSpot(g){const d=g.dog;let b=null;for(let n=0;n<14;n++){const i=g.free[Math.random()*g.free.length|0],x=i%GW*T+8,y=(i/GW|0)*T+8,q=Math.hypot(x-d.x,y-d.y),e=Math.abs(q-190)+(g.cl.some(o=>o.h!=='toy'&&Math.hypot(o.x-x,o.y-y)<26)?400:0);if(!b||e<b.e)b={x,y,e,p:0}}g.spot=b}
 const Q=new Int32Array(GW*GH);
-function field(g,tx,ty){const F=new Float32Array(GW*GH).fill(1e4);let a=0,b=0;const s=ty*GW+tx;F[s]=0;Q[b++]=s;while(a<b){const i=Q[a++];for(const d of[1,-1,GW,-GW]){const n=i+d;if(g.walk[n]&&F[n]===1e4){F[n]=F[i]+1;Q[b++]=n}}}return F}
+const over=(q,o,r)=>Math.hypot(Math.max(q[0]-o.x,0,o.x-q[0]-q[2]),Math.max(q[1]-o.y,0,o.y-q[1]-q[3]))<r;
+const perch=(g,o,r)=>g.rects.find(q=>q[4]&&over(q,o,r))||null;
+const seat=(q,o)=>TUNE.perch[q[4]]+(q[4]==='sofa'&&o.y>q[1]+q[3]-13?7:0); // the back of a sofa is higher
+function rim(g,q,x,y){let b=null,e=1e9;const x0=(q[0]/T|0)-1,y0=(q[1]/T|0)-1,x1=((q[0]+q[2])/T|0)+1,y1=((q[1]+q[3])/T|0)+1;for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){if(!g.walk[j*GW+i])continue;const v=Math.hypot(i*T+8-x,j*T+8-y);if(v<e){e=v;b=[i,j]}}return b}
+function field(g,tx,ty){if(!g.walk[ty*GW+tx]){const o={x:tx*T+8,y:ty*T+8},q=perch(g,o,1),e=q&&rim(g,q,o.x,o.y);if(e)[tx,ty]=e}const F=new Float32Array(GW*GH).fill(1e4);let a=0,b=0;const s=ty*GW+tx;F[s]=0;Q[b++]=s;while(a<b){const i=Q[a++];for(const d of[1,-1,GW,-GW]){const n=i+d;if(g.walk[n]&&F[n]===1e4){F[n]=F[i]+1;Q[b++]=n}}}return F}
 
 /* ---------- sound ---------- */
 let AC=null,skidG=null;
@@ -524,7 +539,7 @@ const LOUD={off:0,quiet:.35,normal:1},levels={sound:'normal',music:'normal',isMu
 try{const q=JSON.parse(localStorage.getItem('grayrose-audio')||'{}');for(const k of['sound','music'])if(q[k]in LOUD)levels[k]=q[k];if(typeof q.isMuted==='boolean')levels.isMuted=q.isMuted}catch{}
 function setLevels(c){Object.assign(levels,c);Sound.setVolumes({effects:levels.isMuted?0:LOUD[levels.sound],music:levels.isMuted?0:LOUD[levels.music]});if(c)try{localStorage.setItem('grayrose-audio',JSON.stringify(levels))}catch{}
  $('mute').style.opacity=levels.isMuted?.45:1;$('mute').setAttribute('aria-pressed',!levels.isMuted);for(const k of['sound','music'])$('v-'+k).value=levels.isMuted?'off':levels[k]}
-const SND={paw(){hiss(.03,1400,.07)},bonk(){tone(170,45,.28,'triangle',.35);hiss(.15,700,.3)},soft(){hiss(.18,500,.3)},light(){tone(420,820,.1,'triangle',.12)},hey(){tone(330,250,.16,'sawtooth',.05);tone(290,200,.2,'sawtooth',.05,.17)},bark(){tone(520,240,.09,'sawtooth',.1);tone(560,240,.1,'sawtooth',.1,.15)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.16,'square',.05,i*.1))},lose(){[392,330,262].forEach((f,i)=>tone(f,f*.96,.24,'triangle',.14,i*.2))},squeak(){tone(900,1700,.09,'sine',.14);tone(1500,1000,.09,'sine',.1,.1)},munch(){hiss(.06,2600,.22);tone(500,900,.12,'square',.05,.08)},near(){tone(880,1320,.07,'square',.035)},spin(){[660,880,1100,1320].forEach((f,i)=>tone(f,f,.08,'square',.045,i*.06))},thunder(){hiss(1.6,190,.8);tone(70,32,1.3,'sine',.22,.05)},splash(){hiss(.3,1500,.35);tone(700,180,.2,'sine',.12)},smash(){hiss(.22,6000,.3);tone(1900,700,.12,'square',.05);tone(1400,400,.16,'square',.05,.05)},launch(){tone(260,1400,.28,'sawtooth',.07);hiss(.25,2400,.2)},slam(){tone(130,60,.18,'square',.16);hiss(.12,900,.35)},up(){tone(660,990,.1,'square',.04)}};
+const SND={paw(){hiss(.03,1400,.07)},bonk(){tone(170,45,.28,'triangle',.35);hiss(.15,700,.3)},soft(){hiss(.18,500,.3)},light(){tone(420,820,.1,'triangle',.12)},hey(){tone(330,250,.16,'sawtooth',.05);tone(290,200,.2,'sawtooth',.05,.17)},bark(){tone(520,240,.09,'sawtooth',.1);tone(560,240,.1,'sawtooth',.1,.15)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.16,'square',.05,i*.1))},lose(){[392,330,262].forEach((f,i)=>tone(f,f*.96,.24,'triangle',.14,i*.2))},squeak(){tone(900,1700,.09,'sine',.14);tone(1500,1000,.09,'sine',.1,.1)},munch(){hiss(.06,2600,.22);tone(500,900,.12,'square',.05,.08)},near(){tone(880,1320,.07,'square',.035)},spin(){[660,880,1100,1320].forEach((f,i)=>tone(f,f,.08,'square',.045,i*.06))},thunder(){hiss(1.6,190,.8);tone(70,32,1.3,'sine',.22,.05)},splash(){hiss(.3,1500,.35);tone(700,180,.2,'sine',.12)},smash(){hiss(.22,6000,.3);tone(1900,700,.12,'square',.05);tone(1400,400,.16,'square',.05,.05)},boost(){tone(180,1500,.32,'sawtooth',.08);tone(360,2200,.3,'square',.03,.03);hiss(.4,3200,.25)},jump(){tone(300,760,.16,'square',.07)},launch(){tone(260,1400,.28,'sawtooth',.07);hiss(.25,2400,.2)},slam(){tone(130,60,.18,'square',.16);hiss(.12,900,.35)},up(){tone(660,990,.1,'square',.04)}};
 
 /* ---------- simulation ---------- */
 const floorAt=(g,x,y)=>{for(const o of g.cl)if(o.h==='slick'&&Math.hypot(o.x-x,o.y-y)<o.r)return o.k==='mudhole'?'mud':'puddle';const tx=x/T,ty=y/T;for(const r of g.rug)if(tx>=r[0]&&ty>=r[1]&&tx<r[0]+r[2]&&ty<r[1]+r[3])return r[4];return g.floor[(ty|0)*GW+(tx|0)]||'wood'};
@@ -534,7 +549,7 @@ function push(g,o,r,onHit){ // circle out of walls and furniture
  const tx=o.x/T|0,ty=o.y/T|0,near=[];for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const p=tx+i,q=ty+j;if(p<0||q<0||p>=GW||q>=GH||!g.floor[q*GW+p])near.push([p*T,q*T])}
  near.sort((a,b)=>Math.hypot(a[0]+8-o.x,a[1]+8-o.y)-Math.hypot(b[0]+8-o.x,b[1]+8-o.y));for(const n of near)hit(n[0],n[1],T,T);
  for(const q of o.F===undefined?g.doors:[])if(q.c>=1&&Math.abs(q.x+q.w/2-o.x)<q.w/2+r&&Math.abs(q.y+q.h/2-o.y)<q.h/2+r){door=q;hit(q.x,q.y,q.w,q.h);door=null}
- for(const q of g.rects)if(Math.abs(q[0]+q[2]/2-o.x)<q[2]/2+r&&Math.abs(q[1]+q[3]/2-o.y)<q[3]/2+r)hit(...q)}
+ for(const q of g.rects)if(!(q[4]&&(o.z>0||o.up===q))&&Math.abs(q[0]+q[2]/2-o.x)<q[2]/2+r&&Math.abs(q[1]+q[3]/2-o.y)<q[3]/2+r)hit(...q)}
 const puff=(g,x,y,n,c,s=40)=>{for(let i=0;i<n;i++){const a=Math.random()*TAU,v=Math.random()*s;g.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.25+Math.random()*.4,c:c[i%c.length],r:1+Math.random()*2.5})}if(g.parts.length>260)g.parts.splice(0,g.parts.length-260)};
 function soak(g,mud){if(g.wet<.9){SND.splash();toast(mud?'Muddy!':'Soaked!',.7);g.ev.push({k:mud?'mud':'water',x:g.dog.x,y:g.dog.y,vx:g.dog.vx,vy:g.dog.vy});puff(g,g.dog.x,g.dog.y,14,mud?['#7f5633','#5f3f25']:['#8fd4ea','#58b7d8','#fff'],90)}g.wet=1;g.muddy=mud}
 const award=(g,k,n,x,y)=>{n=Math.round(n*(g.mu||1)*g.Z.pts);g.pt[k]+=n;g.score+=n;g.pop.push({x,y,t:1,s:'+'+n});if(g.pop.length>12)g.pop.shift()};
@@ -542,27 +557,34 @@ function gaps(g,x,y){let f=99,w=99;for(const q of g.rects){const a=Math.max(q[0]
  for(const o of g.cl)if(o.h==='hard')f=Math.min(f,Math.hypot(o.x-x,o.y-y)-o.r);
  const tx=x/T|0,ty=y/T|0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const p=tx+i,q=ty+j;if(p<0||q<0||p>=GW||q>=GH||!g.floor[q*GW+p])w=Math.min(w,Math.hypot(Math.max(p*T-x,0,x-p*T-T),Math.max(q*T-y,0,y-q*T-T)))}for(const q of g.doors)if(q.c>=1){const a=Math.max(q.x-x,0,x-q.x-q.w),b=Math.max(q.y-y,0,y-q.y-q.h);w=Math.min(w,Math.hypot(a,b))}return[f-g.dog.r,w-g.dog.r]}
 function closeCalls(g,dt){ // open while a crash is coming or furniture is being skimmed, pay out once clear
- const d=g.dog,v=d.s;if(d.cd>0||d.stun>0){g.near=g.award=null;return}
+ const d=g.dog,v=d.s;if(d.cd>0||d.stun>0||d.z>0||d.up){g.near=g.award=null;return}
  let threat=false;const[f,w]=gaps(g,d.x,d.y);
  if(v>85)for(let t=.06;t<.32&&!threat;t+=.06){const q=gaps(g,d.x+d.vx*t,d.y+d.vy*t);threat=Math.min(q[0],q[1])<-1.5}
  if(!g.near&&(threat||(f<6&&v>85)))g.near={g:99};
  if(g.near){g.near.g=Math.min(g.near.g,threat?Math.min(f,w):f);if(!threat&&f>11){g.award={g:g.near.g,t:.18};g.near=null}}
  if(g.award&&(g.award.t-=dt)<=0){const a=TUNE.near.find(n=>g.award.g<n[0]);g.award=null;if(a){award(g,'near',a[1],d.x,d.y-14);SND.near();if(a[2])toast(a[2],.6)}}}
 function dropToy(g,nx,ny){if(!g.held)return;const d=g.dog,o=g.toy,a=Math.atan2(ny,nx)+(Math.random()-.5)*1.6;o.x=d.x;o.y=d.y;o.vx=Math.cos(a)*230;o.vy=Math.sin(a)*230;o.cd=.7;o.sq=1;g.held=0;SND.squeak()}
+const cost=g=>(12+Math.min(g.li,9)*.8)*g.Z.hurt; // zoomies lost to a bonk, and spent on a boost
 function crash(g,nx,ny){const d=g.dog,vn=-(d.vx*nx+d.vy*ny);if(vn<=0)return;
  if(door&&vn>g.Z.burst*g.L.max){const q=door;q.to=0;q.c=0;d.vx*=.85;d.vy*=.85;award(g,'door',75,d.x,d.y-14);toast('Burst through!',.8);g.ev.push({k:'door',x:q.x+q.w/2,y:q.y+q.h/2,vx:-nx*120,vy:-ny*120});SND.bonk();g.shake=5;puff(g,q.x+q.w/2,q.y+q.h/2,16,['#a96f42','#c98d5a','#f0d06a'],120);return}
  d.vx+=nx*vn;d.vy+=ny*vn;
- if(vn>TUNE.bonk&&d.cd<=0){d.vx=nx*38;d.vy=ny*38;d.stun=TUNE.stun*g.Z.stun;d.cd=.9;d.skid=false;g.zoo-=(12+Math.min(g.li,9)*.8)*g.Z.hurt;g.streak=0;g.bonks++;g.ev.push({k:'bonk',x:d.x-nx*8,y:d.y-ny*8});dropToy(g,nx,ny);g.shake=7;puff(g,d.x-nx*8,d.y-ny*8,14,['#dcf03f','#fff3dc'],90);SND.bonk();toast('Bonk!')}
+ if(vn>TUNE.bonk&&d.cd<=0){d.vx=nx*38;d.vy=ny*38;d.stun=TUNE.stun*g.Z.stun;d.cd=.9;d.skid=false;g.zoo-=cost(g);d.boost=0;g.streak=0;g.bonks++;g.ev.push({k:'bonk',x:d.x-nx*8,y:d.y-ny*8});dropToy(g,nx,ny);g.shake=7;puff(g,d.x-nx*8,d.y-ny*8,14,['#dcf03f','#fff3dc'],90);SND.bonk();toast('Bonk!')}
  else if(vn>TUNE.scrape&&d.cd<=0){d.vx*=.55;d.vy*=.55;d.cd=.3;g.zoo-=5;g.streak*=.4;g.shake=2;puff(g,d.x-nx*7,d.y-ny*7,5,['#fff3dc'],45);SND.soft()}}
 function step(g,dt){
- const d=g.dog,L=g.L;g.time+=dt;g.t-=dt;d.cd-=dt;
+ const d=g.dog,L=g.L;g.time+=dt;g.t-=dt;d.cd-=dt;d.wait=Math.max(0,d.wait-dt);d.boost=Math.max(0,d.boost-dt);input.jump=Math.max(0,(input.jump||0)-dt);
  let ix=input.x,iy=input.y;const kx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),ky=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);if(kx||ky){ix=kx;iy=ky}
- const m=Math.hypot(ix,iy)>.25,fl=floorAt(g,d.x,d.y);
+ const m=Math.hypot(ix,iy)>.25;
+ // boost: a short burst past top speed. Costs as much of the zoomies bar as a bonk, and never your last bit
+ if(input.boost){input.boost=false;if(d.wait<=0&&d.stun<=0&&!d.spin){if(g.zoo<=cost(g)+1)toast('Too tired!',.7);
+  else{g.zoo-=cost(g);d.wait=TUNE.boostWait;d.boost=TUNE.boostTime;d.skid=false;const sp=Math.hypot(d.vx,d.vy);if(m&&sp<70)d.h=Math.atan2(iy,ix);const v=Math.max(sp,L.max*.8);d.vx=Math.cos(d.h)*v;d.vy=Math.sin(d.h)*v;toast('Boost!',.6);SND.boost();puff(g,d.x-Math.cos(d.h)*8,d.y-Math.sin(d.h)*8,16,['#fff3dc','#ff7a4d','#dcf03f'],90)}}}
+ // jump: over low things on the floor, and up onto a sofa or a bed
+ if(input.jump>0&&!g.onSpot&&d.stun<=0&&d.vz<=0&&d.z<=d.gz+.5){input.jump=0;d.vz=TUNE.jump;d.z=Math.max(d.z,.01);SND.jump();if(!d.up)puff(g,d.x,d.y,6,['#fff3dc'],40)}
+ const fl=d.z>d.gz+1?'air':d.up?'rug':floorAt(g,d.x,d.y);
  if(fl==='puddle'||fl==='pool'||fl==='mud')soak(g,fl==='mud');
  else if(g.wet>0&&d.s>=Math.min(L.max*TUNE.dryAt,165)&&d.stun<=0){g.wet=Math.max(0,g.wet-dt/TUNE.dryTime);if(!g.wet){toast('All dry!',.7);SND.up();g.ev.push({k:'dry',x:d.x,y:d.y})}}
  const gr=TUNE.grip[fl]*(1-TUNE.wetSlide*Math.min(1,g.wet*1.4));
  let c=Math.cos(d.h),s=Math.sin(d.h),fw=d.vx*c+d.vy*s,lt=-d.vx*s+d.vy*c;const sp=Math.hypot(d.vx,d.vy);d.s=sp;
- const sp0=g.spot;g.onSpot=!!sp0&&Math.hypot(sp0.x-d.x,sp0.y-d.y)<24;d.spin=g.onSpot&&d.stun<=0&&!!(input.spin||keys[' ']);
+ const sp0=g.spot;g.onSpot=!!sp0&&!d.z&&Math.hypot(sp0.x-d.x,sp0.y-d.y)<24;d.spin=g.onSpot&&d.stun<=0&&!!(input.spin||keys[' ']);
  d.aim=m?Math.atan2(iy,ix):null;
  if(!d.spin&&d.sv>0){if(d.stun<=0){let a=d.aim;if(a===null){let b=-1;for(let i=0;i<16;i++){const t=i/16*TAU;let l=0;while(l<400&&g.walk[((d.y+Math.sin(t)*l)/T|0)*GW+((d.x+Math.cos(t)*l)/T|0)])l+=8;if(l>b){b=l;a=t}}}
    const v=L.max*(d.sv>=1?1:d.sv*.5);d.h=a;d.vx=Math.cos(a)*v;d.vy=Math.sin(a)*v;c=Math.cos(a);s=Math.sin(a);fw=v;lt=0;d.skid=false;if(d.sv>=1){toast('Launch!',.7);SND.launch();puff(g,d.x,d.y,16,['#fff3dc','#dcf03f'],90)}}
@@ -572,22 +594,26 @@ function step(g,dt){
  else{
   let turn=0;
   if(m){const diff=wrap(Math.atan2(iy,ix)-d.h),ad=Math.abs(diff);
-   if(!d.skid&&ad>1.95&&sp>62){d.skid=true;if(sp>L.max*.6)toast('Scramble!',.6)}
+   if(!d.skid&&ad>1.95&&sp>62&&d.boost<=0&&fl!=='air'){d.skid=true;if(sp>L.max*.6)toast('Scramble!',.6)}
    if(d.skid&&(sp<34||ad<1.1))d.skid=false;
    if(d.skid){const b=TUNE.brake*g.Z.brake*(.35+.65*gr)*dt;fw-=Math.sign(fw)*Math.min(Math.abs(fw),b);turn=clamp(diff,-1.3*dt,1.3*dt)}
    else{const rate=TUNE.turn*g.Z.turn/(1+Math.pow(sp/TUNE.turnFade,1.3))*(.45+.55*Math.min(1.1,gr));turn=clamp(diff,-rate*dt,rate*dt);
-    const top=L.max*(fl==='pool'?.45:fl==='mud'?.7:1);if(fw<top)fw=Math.min(top,fw+(TUNE.accel*g.Z.acc*L.acc*(1.15-.8*fw/L.max)*(1-.55*Math.min(1,ad/1.6)))*(.5+.5*Math.min(1,gr))*dt);else fw-=160*dt}}
+    const top=L.max*(fl==='pool'?.45:fl==='mud'?.7:1)*(d.boost>0?TUNE.boostTop:1);if(fw<top)fw=Math.min(top,fw+(TUNE.accel*g.Z.acc*L.acc*(1.15-.8*fw/L.max)*(1-.55*Math.min(1,ad/1.6)))*(.5+.5*Math.min(1,gr))*dt);else fw-=160*dt}}
   else{d.skid=false;fw-=Math.sign(fw)*Math.min(Math.abs(fw),TUNE.coast*(.3+.7*gr)*dt)}
+  if(d.boost>0&&!d.skid)fw=Math.max(fw,Math.min(L.max*TUNE.boostTop,fw+900*dt));
   // sideways slide fades with grip, and grip fades with speed
   const k=Math.exp(-gr*10/(1+sp/85)*dt),lost=Math.abs(lt)*(1-k);lt*=k;fw+=Math.sign(fw||1)*lost*.35;
   d.vx=c*fw-s*lt;d.vy=s*fw+c*lt;d.h=wrap(d.h+turn);d.lat=lt}
  const slide=d.skid?sp:Math.abs(d.lat);
- if(d.stun<=0&&slide>26&&sp>40&&fl!=='pool'){g.marks.push([d.x+(Math.random()-.5)*9,d.y+(Math.random()-.5)*9,2.5]);if(Math.random()<.5)puff(g,d.x-c*8,d.y-s*8,1,fl==='grass'?['#4f9343','#8a5a34']:['#fff3dc','#e8d2ab'],26);if(g.marks.length>500)g.marks.shift()}
- g.slide=d.stun<=0&&sp>40?clamp((slide-22)/90,0,1):0;
+ if(d.stun<=0&&slide>26&&sp>40&&fl!=='pool'&&!d.z){g.marks.push([d.x+(Math.random()-.5)*9,d.y+(Math.random()-.5)*9,2.5]);if(Math.random()<.5)puff(g,d.x-c*8,d.y-s*8,1,fl==='grass'?['#4f9343','#8a5a34']:['#fff3dc','#e8d2ab'],26);if(g.marks.length>500)g.marks.shift()}
+ g.slide=d.stun<=0&&sp>40&&!d.z?clamp((slide-22)/90,0,1):0;
  d.x+=d.vx*dt;d.y+=d.vy*dt;push(g,d,d.r,(x,y)=>crash(g,x,y));
+ if(d.z>0||d.up||d.vz>0){const q=perch(g,d,d.r),air=d.z>d.gz+1;d.up=q;d.gz=q?seat(q,d):0;d.vz-=TUNE.fall*dt;d.z+=d.vz*dt;
+  if(d.vz<=0&&d.z<=d.gz){if(air){SND.soft();if(q){g.ev.push({k:'cushion',x:d.x,y:d.y,vx:d.vx,vy:d.vy});if(!g.hop){g.hop=1;toast(q[4]==='sofa'?'On the sofa!':'On the bed!',.7)}}else puff(g,d.x,d.y,7,['#fff3dc','#e8d2ab'],50)}d.vz=0;d.z=Math.min(d.gz,Math.max(0,d.z)+170*dt)}
+  if(!q)g.hop=0}
  for(const o of g.cl){if(o===g.toy&&g.held)continue;o.cd-=dt;o.sq=Math.max(0,o.sq-dt*3);
   if(o.vx||o.vy){o.x+=o.vx*dt;o.y+=o.vy*dt;const k=Math.exp((o.h==='toy'?-1.5:-2.2)*dt);o.vx*=k;o.vy*=k;push(g,o,o.r,(x,y)=>{const v=o.vx*x+o.vy*y;if(v<0){o.vx-=1.6*v*x;o.vy-=1.6*v*y}});if(Math.hypot(o.vx,o.vy)<4)o.vx=o.vy=0}
-  const dx=d.x-o.x,dy=d.y-o.y,q=Math.hypot(dx,dy)||1;if(q>o.r+d.r||o.h==='slick'||o.h==='deco')continue;
+  const dx=d.x-o.x,dy=d.y-o.y,q=Math.hypot(dx,dy)||1;if(q>o.r+d.r||o.h==='slick'||o.h==='deco'||(o.h!=='toy'&&(d.up||(d.z>4&&(o.h==='soft'||o.h==='light')))))continue;
   if(o.h==='toy'){if(!g.held&&o.cd<=0&&d.stun<=0){g.held=.001;SND.squeak();toast('Got the toy!',.7)}continue}
   if(o.h==='hard'){d.x=o.x+dx/q*(o.r+d.r);d.y=o.y+dy/q*(o.r+d.r);crash(g,dx/q,dy/q)}
   else if(o.cd<=0&&sp>25){o.cd=.8;o.sq=1;
@@ -608,7 +634,7 @@ function step(g,dt){
  for(const q of g.treats){q.fly=Math.min(1,q.fly+dt/.45);q.t-=dt;if(q.fly>=1&&d.stun<=0&&Math.hypot(q.x-d.x,q.y-d.y)<15){q.t=0;if(g.held){const o=g.toy;o.x=d.x;o.y=d.y;o.vx=d.vx*.35;o.vy=d.vy*.35;o.cd=.9;o.sq=1;g.held=0}award(g,'treat',TUNE.treat,q.x,q.y-12);g.zoo+=15;SND.munch();toast('Treat!',.7);puff(g,q.x,q.y,8,['#d79d5a','#f2cb92'],60)}}g.treats=g.treats.filter(q=>q.t>0);
  for(const p of g.pop){p.t-=dt;p.y-=22*dt}g.pop=g.pop.filter(p=>p.t>0);
  if(v<42&&g.time>1.5&&!(d.spin&&!g.spot?.done))g.zoo-=L.drain*dt;else if(v>Math.min(L.max*.55,95))g.zoo+=(3+4*f)*dt;g.zoo=clamp(g.zoo,0,100);
- const was=d.run;d.run+=v*dt/17;if(v>12&&(was|0)!==(d.run|0))SND.paw();
+ const was=d.run;if(d.z<=d.gz+1)d.run+=v*dt/17;if(v>12&&(was|0)!==(d.run|0))SND.paw();
  // doors
  const doing=(d.y/T|0)*GW+(d.x/T|0),dr=g.rm[doing];g.doorT-=dt;
  const shut=q=>{q.to=1;q.t=TUNE.doorShut;g.doorT=TUNE.doorWait;toast('Door!',.7);g.shuts=(g.shuts||0)+1};
@@ -624,24 +650,25 @@ function step(g,dt){
   if(o.st==='wait'){o.h=Math.atan2(dy,dx);if(o.t<=0){o.st='run';SND.hey();toast(['Hey! Get back here!','Cut them off!','Everybody get the dog!','Even Grandma!'][o.i],1.1)}continue}
   if(re||!o.F){let tx=d.x/T|0,ty=d.y/T|0;if(o.i%2&&q>60&&v>40){const e=cutoff(g,o,L.own*(1+TUNE.rage*g.rage));tx=e[0]/T|0;ty=e[1]/T|0}o.F=field(g,tx,ty)}
   if(o.st==='run'){let ax=dx,ay=dy;const tx=o.x/T|0,ty=o.y/T|0;
-   if(q>22){let bs=1e9,bx=tx,by=ty;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){if(!i&&!j)continue;const X=tx+i,Y=ty+j,n=Y*GW+X;if(!g.walk[n]||(i&&j&&(!g.walk[ty*GW+X]||!g.walk[Y*GW+tx])))continue;const w=o.F[n]+(i&&j?-.35:0);if(w<bs){bs=w;bx=X;by=Y}}ax=bx*T+8-o.x;ay=by*T+8-o.y}
-   const a=Math.atan2(ay,ax),V=L.own*(1+TUNE.rage*g.rage);const k=1-Math.exp(-9*dt);o.vx+=(Math.cos(a)*V-o.vx)*k;o.vy+=(Math.sin(a)*V-o.vy)*k;o.h=wrap(o.h+clamp(wrap(Math.atan2(o.vy,o.vx)-o.h),-7*dt,7*dt));o.run+=V*dt/16;
+   if(o.up){if(o.up!==d.up){const e=rim(g,o.up,o.x,o.y);if(e){ax=e[0]*T+8-o.x;ay=e[1]*T+8-o.y}}}
+   else if(q>22&&!(d.up&&o.F[ty*GW+tx]<1)){let bs=1e9,bx=tx,by=ty;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){if(!i&&!j)continue;const X=tx+i,Y=ty+j,n=Y*GW+X;if(!g.walk[n]||(i&&j&&(!g.walk[ty*GW+X]||!g.walk[Y*GW+tx])))continue;const w=o.F[n]+(i&&j?-.35:0);if(w<bs){bs=w;bx=X;by=Y}}ax=bx*T+8-o.x;ay=by*T+8-o.y}
+   const a=Math.atan2(ay,ax),V=L.own*(1+TUNE.rage*g.rage)*(o.up?.7:1);const k=1-Math.exp(-9*dt);o.vx+=(Math.cos(a)*V-o.vx)*k;o.vy+=(Math.sin(a)*V-o.vy)*k;o.h=wrap(o.h+clamp(wrap(Math.atan2(o.vy,o.vx)-o.h),-7*dt,7*dt));o.run+=V*dt/16;
    if(L.treats&&o.tt<=0&&q>75&&q<200&&sight(g,o,d)){o.st='toss';o.t=.35;o.tt=9+Math.random()*4}
    else if(q<52&&o.t<=0&&sight(g,o,d)){o.st='wind';o.t=.38}}
   else if(o.st==='toss'){o.vx*=.85;o.vy*=.85;o.h=Math.atan2(dy,dx);if(o.t<=0){o.st='run';for(const e of[0,.5,-.5,1,-1]){const x=o.x+Math.cos(o.h+e)*40,y=o.y+Math.sin(o.h+e)*40;if(!g.walk[(y/T|0)*GW+(x/T|0)]||gaps(g,x,y)[0]<1)continue;g.treats.push({x,y,fx:o.x,fy:o.y,fly:0,t:5.2,o:o.i});o.st='lure';o.t=4.2;SND.squeak();toast('Treat?',.7);break}}}
   else if(o.st==='lure'){o.vx*=.85;o.vy*=.85;o.h=Math.atan2(dy,dx);if(q<60&&sight(g,o,d)){o.st='wind';o.t=.34}else if(o.t<=0||!g.treats.some(e=>e.o===o.i)){o.st='run';o.t=.6;g.treats=g.treats.filter(e=>e.o!==o.i)}}
   else if(o.st==='hold'){o.vx=o.vy=0;o.h=Math.atan2(dy,dx);if(o.t<=0)o.st='run'}
-  else if(o.st==='wind'){o.vx*=.85;o.vy*=.85;o.h=Math.atan2(dy+d.vy*.25,dx+d.vx*.25);if(o.t<=0){o.st='dive';o.t=.36;o.md=q;o.vx=Math.cos(o.h)*(L.own+115);o.vy=Math.sin(o.h)*(L.own+115);SND.hey()}}
+  else if(o.st==='wind'){o.vx*=.85;o.vy*=.85;o.h=Math.atan2(dy+d.vy*.25,dx+d.vx*.25);if(o.t<=0){o.st='dive';o.t=.36;o.md=q;o.up=o.up||d.up;o.vx=Math.cos(o.h)*(L.own+115);o.vy=Math.sin(o.h)*(L.own+115);SND.hey()}}
   else if(o.st==='dive'){o.md=Math.min(o.md,q);if(o.t<=0){if(o.md<44&&d.stun<=0){award(g,'near',100,d.x,d.y-14);toast('Dodged!',.7);SND.near()}o.st='down';o.t=1.35;puff(g,o.x,o.y,8,['#fff3dc'],50)}}
   else{o.vx*=.88;o.vy*=.88;if(o.t<=0){o.st='run';o.t=2.2}}
-  o.x+=o.vx*dt;o.y+=o.vy*dt;push(g,o,5.5,(x,y)=>{const v=o.vx*x+o.vy*y;if(v<0){o.vx-=v*x;o.vy-=v*y}});
+  o.x+=o.vx*dt;o.y+=o.vy*dt;if(o.up&&o.st!=='dive'&&!over(o.up,o,5.5))o.up=null;push(g,o,5.5,(x,y)=>{const v=o.vx*x+o.vy*y;if(v<0){o.vx-=v*x;o.vy-=v*y}});
   if(q<(o.st==='dive'?9:5)+d.r&&o.st!=='down'&&sight(g,o,d)){g.by=o.i;return end('caught')}}
  for(const p of g.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.94;p.vy*=.94;p.t-=dt}g.parts=g.parts.filter(p=>p.t>0);for(const p of g.marks)p[2]-=dt;while(g.marks[0]&&g.marks[0][2]<0)g.marks.shift();
  g.shake=Math.max(0,g.shake-dt*22);
  if(g.t<=0)return end('win');if(g.zoo<=0)return end('nap')}
 // The second and fourth owners don't chase. They run to where you're heading: the first point ahead they can reach before you.
 function cutoff(g,o,V){const d=g.dog;let x=d.x,y=d.y;for(let t=.1;t<=2.6;t+=.1){const X=d.x+d.vx*t,Y=d.y+d.vy*t,n=(Y/T|0)*GW+(X/T|0);if(!g.walk[n]||(g.dm[n]&&g.doors[g.dm[n]-1].c>=1))break;x=X;y=Y;if(Math.hypot(X-o.x,Y-o.y)*1.15/V<=t)break}return[x,y]}
-function sight(g,a,b){const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/6);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;const j=(y/T|0)*GW+(x/T|0);if(!g.walk[j]||(g.dm[j]&&g.doors[g.dm[j]-1].c>=1))return false}return true}
+function sight(g,a,b){const u=b.up||a.up;const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/6);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;const j=(y/T|0)*GW+(x/T|0);if((!g.walk[j]&&!(u&&over(u,{x,y},8)))||(g.dm[j]&&g.doors[g.dm[j]-1].c>=1))return false}return true}
 
 /* ---------- drawing ---------- */
 const stage=$('stage'),S=stage.getContext('2d',{alpha:false}),D=Art.D;let VW=1,VH=1,PX=1,sharp=1; // sharp steps down on a phone that can't keep up
@@ -661,7 +688,7 @@ function rest(men){const z=store.size,c=store.coat;for(let i=0;i<Art.ND;i++)for(
 let warmed='';function warm(){const li=Math.min(prog().open,LEVELS.length)-1,id=[store.size,store.coat,li].join();if(warmed===id)return;if(warmed&&!warmed.startsWith(store.size+','+store.coat+','))Art.forget();warmed=id;for(let f=0;f<Art.NF;f++)Art.ask('hero',[store.size,store.coat,f],0);for(let k=0;k<2;k++)for(let f=0;f<Art.NF;f++)Art.ask('heroman',[k,f],0);const g=build(li);Scene.ready(g,{ROOMS,FURN});Scene.need(g);rest(Math.max(1,g.own.length))}
 const L_fast=g=>g.L.max*.78;
 let hudT=0;const txt=(e,s)=>{if(e.textContent!==s)e.textContent=s};
-function hud(g){txt($('score'),Math.floor(g.score).toLocaleString());txt($('mult'),g.mu>1?'x'+g.mu:'');txt($('tleft'),'Time '+Math.max(0,Math.ceil(g.t)));$('tim').firstChild.style.transform=`scaleX(${clamp(g.t/g.L.t,0,1)})`;$('zoo').firstChild.style.transform=`scaleX(${g.zoo/100})`;$('zoo').firstChild.style.background=g.zoo<30?'#ff5d4a':'';$('spd').firstChild.style.transform=`scaleX(${clamp(g.dog.s/g.L.max,0,1)})`;$('wetbox').hidden=!g.wet;if(g.wet){txt($('wetname'),g.muddy?'Muddy':'Wet');$('wet').firstChild.style.transform=`scaleX(${g.wet})`;$('wet').firstChild.style.background=g.muddy?'#b07a48':''}txt($('mad'),g.rage&&g.own.length?'Anger '+g.rage:'');$('spin').classList.toggle('on',!!g.onSpot);txt($('lname'),g.held?`Toy held ${Math.floor(g.held)}s`:g.name);if(g.time>6)$('tip').hidden=true}
+function hud(g){txt($('score'),Math.floor(g.score).toLocaleString());txt($('mult'),g.mu>1?'x'+g.mu:'');txt($('tleft'),'Time '+Math.max(0,Math.ceil(g.t)));$('tim').firstChild.style.transform=`scaleX(${clamp(g.t/g.L.t,0,1)})`;$('zoo').firstChild.style.transform=`scaleX(${g.zoo/100})`;$('zoo').firstChild.style.background=g.zoo<30?'#ff5d4a':'';$('spd').firstChild.style.transform=`scaleX(${clamp(g.dog.s/g.L.max,0,1)})`;$('wetbox').hidden=!g.wet;if(g.wet){txt($('wetname'),g.muddy?'Muddy':'Wet');$('wet').firstChild.style.transform=`scaleX(${g.wet})`;$('wet').firstChild.style.background=g.muddy?'#b07a48':''}txt($('mad'),g.rage&&g.own.length?'Anger '+g.rage:'');$('spin').classList.toggle('on',!!g.onSpot);txt($('spin'),g.onSpot?'Spin':'Jump');{const b=$('boost'),w=g.dog.wait/TUNE.boostWait;b.style.setProperty('--w',w.toFixed(3));txt(b.firstChild,w>0?Math.ceil(g.dog.wait)+'':'Boost');b.classList.toggle('low',w<=0&&g.zoo<=cost(g)+1)}txt($('lname'),g.held?`Toy held ${Math.floor(g.held)}s`:g.name);if(g.time>6)$('tip').hidden=true}
 let toT=0;function toast(s,d=.8){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(toT);toT=setTimeout(()=>$('toast').classList.remove('on'),d*1000)}
 
 /* ---------- title picture ---------- */
@@ -672,13 +699,13 @@ const poster=t=>Scene.title(P,t,{calm,size:store.size,coat:store.coat});
 let undone=[];
 const paint=()=>{undone=[...[...$('dogs').querySelectorAll('canvas')].map((c,i)=>[c,1,i,.66]),...[...$('sizes').querySelectorAll('canvas')].map((c,i)=>[c,i,store.coat,.7])];warm();$('stext').textContent=SIZES[store.size].t};
 const portraits=()=>{undone=undone.filter(([c,z,k,m])=>{const q=Art.ask('dog',[z,k,3,0,'stand',0,0]);if(!q)return true;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.drawImage(q.sh.c,q.sh.x,q.sh.y,q.sh.w,q.sh.h,c.width/2-q.sh.l*D,c.height*m-q.sh.t*D,q.sh.w*D/2,q.sh.h*D/2);x.drawImage(q.c,q.x,q.y,q.w,q.h,Math.round(c.width/2-q.l*D),Math.round(c.height*m-q.t*D),q.w,q.h);return false})};
-function menu(){mode='title';clearTimeout(cardT);$('load').hidden=true;Sound.setSong(STROLL);G=null;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('tip').hidden=true;
+function menu(){mode='title';clearTimeout(cardT);$('load').hidden=true;Sound.setSong(STROLL);G=null;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('boost').hidden=$('tip').hidden=true;
  const st=prog(),n=Math.min(st.open,LEVELS.length);$('sizes').innerHTML=SIZES.map((k,i)=>`<button data-z="${i}" aria-pressed="${i===store.size}"><canvas width="240" height="200"></canvas>${k.n}<small>${k.d}</small></button>`).join('');$('play').textContent=n>1?'Play level '+n:'Play';
  const sum=Object.values(st.best).reduce((a,b)=>a+b,0);$('total').textContent=sum?'Total best '+sum.toLocaleString():'';
  $('levels').innerHTML=LEVELS.map((l,i)=>`<button data-l="${i}" class="${i+1===n?'now':''}" ${i>=st.open?'disabled':''} aria-label="Level ${i+1}, ${l.n}">${i+1}<small>${st.best[i]?st.best[i].toLocaleString():i>=st.open?'locked':'new'}</small></button>`).join('');
  $('dogs').innerHTML=COATS.map((k,i)=>`<button data-d="${i}" aria-pressed="${i===store.coat}"><canvas width="200" height="160"></canvas>${k.n}<small>${k.b2}</small></button>`).join('');
  paint()}
-function start(i){audio();input.on=false;input.x=input.y=0;G=build(i);const g=G;const b=g.b;g.cam=[g.dog.x,g.dog.y];g.mu=1;$('title').hidden=true;$('card').hidden=true;$('hud').hidden=false;hudH=$('hud').offsetHeight||hudH;follow(g,99);g.name=`Level ${i+1}: ${g.L.n}`;$('spin').hidden=!g.L.spots;$('tip').hidden=!g.L.tip;$('tip').firstChild.textContent=g.L.tip||'';input.spin=false;document.activeElement?.blur?.();clearTimeout(cardT);mode='load';Sound.setSong(null);order(g);owe=Art.owed();if(!owe)go()}
+function start(i){audio();input.on=false;input.x=input.y=0;G=build(i);const g=G;const b=g.b;g.cam=[g.dog.x,g.dog.y];g.mu=1;$('title').hidden=true;$('card').hidden=true;$('hud').hidden=false;hudH=$('hud').offsetHeight||hudH;follow(g,99);g.name=`Level ${i+1}: ${g.L.n}`;$('spin').hidden=$('boost').hidden=false;input.boost=false;input.jump=0;{const t=store.moves?g.L.tip:MOVES;if(!store.moves){store.moves=1;save()}$('tip').hidden=!t;$('tip').firstChild.textContent=t||''}input.spin=false;document.activeElement?.blur?.();clearTimeout(cardT);mode='load';Sound.setSong(null);order(g);owe=Art.owed();if(!owe)go()}
 let owe=0,cardT=0;
 function go(){$('load').hidden=true;mode='play';last=performance.now();CHASE.bar=1.28;Sound.setSong(CHASE);toast(G.L.o?'Zoomies!':'Run!',.9);SND.bark()}
 function loading(){const n=Art.owed();if(!n)return go();$('load').hidden=false;$('load').querySelector('i').style.transform=`scaleX(${1-n/Math.max(owe,n)})`}
@@ -699,9 +726,9 @@ const mv=e=>{let x=(e.clientX-input.sx)/44,y=(e.clientY-input.sy)/44;const m=Mat
 stage.addEventListener('pointerdown',e=>{if(mode!=='play'||input.on)return;e.preventDefault();input.on=true;input.id=e.pointerId;input.sx=e.clientX;input.sy=e.clientY;input.x=input.y=0;try{stage.setPointerCapture(e.pointerId)}catch{}});
 stage.addEventListener('pointermove',e=>{if(input.on&&e.pointerId===input.id)mv(e)});
 for(const n of['pointerup','pointercancel'])stage.addEventListener(n,e=>{if(e.pointerId===input.id){input.on=false;input.x=input.y=0}});
-$('spin').addEventListener('pointerdown',e=>{e.preventDefault();input.spin=true;try{$('spin').setPointerCapture(e.pointerId)}catch{}});for(const n of['pointerup','pointercancel','lostpointercapture'])$('spin').addEventListener(n,()=>{input.spin=false});$('spin').oncontextmenu=e=>e.preventDefault();
+$('spin').addEventListener('pointerdown',e=>{e.preventDefault();input.spin=true;if(mode==='play'&&!G.onSpot)input.jump=.14;try{$('spin').setPointerCapture(e.pointerId)}catch{}});for(const n of['pointerup','pointercancel','lostpointercapture'])$('spin').addEventListener(n,()=>{input.spin=false});$('spin').oncontextmenu=$('boost').oncontextmenu=e=>e.preventDefault();$('boost').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='play')input.boost=true});
 const kn=e=>e.key.length===1?e.key.toLowerCase():e.key;
-addEventListener('keydown',e=>{const k=kn(e);if(k==='Escape'||k==='p'){if(!e.repeat)pause();return}if(mode==='play'&&/^(Arrow|[wasd]$| $)/.test(k)){keys[k]=1;e.preventDefault()}});
+addEventListener('keydown',e=>{const k=kn(e);if(k==='Escape'||k==='p'){if(!e.repeat)pause();return}if(mode==='play'&&k==='e'){if(!e.repeat)input.boost=true;return}if(mode==='play'&&/^(Arrow|[wasd]$| $)/.test(k)){if(k===' '&&!e.repeat&&!G.onSpot)input.jump=.14;keys[k]=1;e.preventDefault()}});
 addEventListener('keyup',e=>{keys[kn(e)]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;if(mode==='play')pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()});
 let last=performance.now(),acc=0,slow=0;const H=1/120;

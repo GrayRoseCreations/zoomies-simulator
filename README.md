@@ -4,6 +4,7 @@ A free browser game by GrayRose Creations. You play a dog with the zoomies: run 
 
 - **Put it online:** Settings > Pages > Source: "Deploy from a branch", branch `main`, folder `/ (root)`.
 - **Change the feel:** the `TUNE` block near the top of the script holds speed, turning, grip and point values.
+- **Boost and jump:** in `TUNE`, `boostTop`, `boostTime` and `boostWait` set the burst and its recharge, and `jump` and `fall` set the jump. `perch` lists the furniture a dog can land on (sofas and beds).
 - **Change the dogs:** the `SIZES` block sets the Easy (small), Normal (medium) and Hard (big) dogs.
 - **Change levels:** `LEVELS` lists each level's rooms, start tile, seconds, clutter and number of owners. Rooms, doors and furniture are in `ROOMS`, `DOORS` and `FURN`.
 - **Saved progress:** best scores and unlocked levels are kept in each player's own browser, separately for each difficulty.
