@@ -14,3 +14,4 @@ A free browser game by GrayRose Creations. You play a dog with the zoomies: run 
 - **Dog breeds and collars:** both lists are in `js/dogs.js`, with notes on every setting. Add new ones at the end, because saves remember a dog or collar by its place in the list. Trails are drawn by `emit` and `bits` in `js/scene.js`.
 - **Unlocking collars:** a collar's `get` says what to count and how many. The game counts things with `bump`.
 - **Testing on a computer:** open the folder through a small web server (for example `python3 -m http.server`). Opened straight from a file it still works, but levels load more slowly.
+- **After changing a file in `js`:** raise the `?v=` number on the three script lines in `index.html`, so players' browsers fetch the new files instead of mixing old and new.
