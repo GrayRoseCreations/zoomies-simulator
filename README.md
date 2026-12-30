@@ -15,3 +15,4 @@ A free browser game by GrayRose Creations. You play a dog with the zoomies: run 
 - **Unlocking collars:** a collar's `get` says what to count and how many. The game counts things with `bump`.
 - **Testing on a computer:** open the folder through a small web server (for example `python3 -m http.server`). Opened straight from a file it still works, but levels load more slowly.
 - **After changing a file in `js`:** raise the `?v=` number on the three script lines in `index.html`, so players' browsers fetch the new files instead of mixing old and new.
+- **Counting:** `count` in `index.html` lists what is sent to the owner's sheet after each run. The sender itself is `track.js` in the `game-hub` repo.

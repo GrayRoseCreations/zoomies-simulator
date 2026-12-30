@@ -137,6 +137,7 @@ h2{font-size:22px;margin:0;font-weight:700}
 </main>
 <div id="card" class="over" hidden><div role="dialog" aria-labelledby="ch"><h2 id="ch"></h2><p id="cp"></p><dl id="cd"></dl><div class="row"><button id="go"></button><button id="quit" class="alt">Levels</button></div></div></div>
 
+<script async src="https://grayrosecreations.github.io/game-hub/track.js"></script>
 <script src="js/models.js?v=9"></script>
 <script src="js/dogs.js?v=9"></script>
 <script src="js/scene.js?v=9"></script>
@@ -513,10 +514,10 @@ let G=null,mode='title';
 const input={x:0,y:0,on:false,sx:0,sy:0,id:null},keys={};
 
 // count something towards a collar. Says so when one is earned
-function bump(g,k){store.n[k]=(store.n[k]||0)+1;collars(g);save()}
+function bump(g,k){g.did[k]=(g.did[k]||0)+1;store.n[k]=(store.n[k]||0)+1;collars(g);save()}
 function collars(g){COLLARS.forEach((c,i)=>{if(store.had.includes(i)||!have(i))return;store.had.push(i);store.fresh.push(i);(g.won=g.won||[]).push(c.n);toast(`New collar: ${c.n}!`,2);SND.win()})}
 function build(li){
- const Z=SIZES[store.size],L={...LEVELS[li]};L.max*=Z.top;L.own*=Z.own;const g={li,L,Z,doorT:6,dm:new Uint8Array(GW*GH),rm:new Uint8Array(GW*GH),t:L.t,score:0,streak:0,zoo:100,bonks:0,walk:new Uint8Array(GW*GH),floor:new Array(GW*GH).fill(0),rects:[],hardC:[],cl:[],parts:[],marks:[],ev:[],over:null,pop:[],treats:[],spot:null,spotT:0,held:0,toy:null,near:null,award:null,tick:0,pt:{run:0,near:0,spin:0,toy:0,treat:0,door:0},wet:0,muddy:false,rage:0,own:[],shake:0,time:0,fieldT:0};
+ const Z=SIZES[store.size],L={...LEVELS[li]};L.max*=Z.top;L.own*=Z.own;const g={li,L,Z,did:{},top:0,doorT:6,dm:new Uint8Array(GW*GH),rm:new Uint8Array(GW*GH),t:L.t,score:0,streak:0,zoo:100,bonks:0,walk:new Uint8Array(GW*GH),floor:new Array(GW*GH).fill(0),rects:[],hardC:[],cl:[],parts:[],marks:[],ev:[],over:null,pop:[],treats:[],spot:null,spotT:0,held:0,toy:null,near:null,award:null,tick:0,pt:{run:0,near:0,spin:0,toy:0,treat:0,door:0},wet:0,muddy:false,rage:0,own:[],shake:0,time:0,fieldT:0};
  const act=new Set(L.rooms),doors=DOORS.filter(d=>act.has(d[0])&&act.has(d[1])),shut=DOORS.filter(d=>act.has(d[0])!==act.has(d[1]));
  const put=(r,f)=>{for(let y=r[1];y<r[1]+r[3];y++)for(let x=r[0];x<r[0]+r[2];x++){g.walk[y*GW+x]=1;g.floor[y*GW+x]=f}};
  for(const n of L.rooms)put(ROOMS[n].r,ROOMS[n].f);
@@ -608,9 +609,9 @@ function step(g,dt){
  const m=Math.hypot(ix,iy)>.25;
  // boost: a short burst past top speed. Costs as much of the zoomies bar as a bonk, and never your last bit
  if(input.boost){input.boost=false;if(d.wait<=0&&d.stun<=0&&!d.spin){if(g.zoo<=cost(g)+1)toast('Too tired!',.7);
-  else{g.zoo-=cost(g);d.wait=TUNE.boostWait;d.boost=TUNE.boostTime;d.skid=false;const sp=Math.hypot(d.vx,d.vy);if(m&&sp<70)d.h=Math.atan2(iy,ix);const v=Math.max(sp,L.max*.8);d.vx=Math.cos(d.h)*v;d.vy=Math.sin(d.h)*v;toast('Boost!',.6);SND.boost();g.near2=g.own.filter(o=>o.st!=='wait'&&o.st!=='down'&&o.st!=='hold').map(o=>[o,Math.hypot(o.x-d.x,o.y-d.y)]).filter(q=>q[1]<100&&sight(g,q[0],d));g.nearT=1.2;puff(g,d.x-Math.cos(d.h)*8,d.y-Math.sin(d.h)*8,16,['#fff3dc','#ff7a4d','#dcf03f'],90)}}}
+  else{g.zoo-=cost(g);d.wait=TUNE.boostWait;d.boost=TUNE.boostTime;g.did.burst=(g.did.burst||0)+1;d.skid=false;const sp=Math.hypot(d.vx,d.vy);if(m&&sp<70)d.h=Math.atan2(iy,ix);const v=Math.max(sp,L.max*.8);d.vx=Math.cos(d.h)*v;d.vy=Math.sin(d.h)*v;toast('Boost!',.6);SND.boost();g.near2=g.own.filter(o=>o.st!=='wait'&&o.st!=='down'&&o.st!=='hold').map(o=>[o,Math.hypot(o.x-d.x,o.y-d.y)]).filter(q=>q[1]<100&&sight(g,q[0],d));g.nearT=1.2;puff(g,d.x-Math.cos(d.h)*8,d.y-Math.sin(d.h)*8,16,['#fff3dc','#ff7a4d','#dcf03f'],90)}}}
  // jump: over low things on the floor, and up onto a sofa or a bed
- if(input.jump>0&&!g.onSpot&&d.stun<=0&&d.vz<=0&&d.z<=d.gz+.5){input.jump=0;d.vz=TUNE.jump;d.z=Math.max(d.z,.01);SND.jump();if(!d.up)puff(g,d.x,d.y,6,['#fff3dc'],40)}
+ if(input.jump>0&&!g.onSpot&&d.stun<=0&&d.vz<=0&&d.z<=d.gz+.5){input.jump=0;d.vz=TUNE.jump;g.did.jump=(g.did.jump||0)+1;d.z=Math.max(d.z,.01);SND.jump();if(!d.up)puff(g,d.x,d.y,6,['#fff3dc'],40)}
  const fl=d.z>d.gz+1?'air':d.up?'rug':floorAt(g,d.x,d.y);
  if(fl==='puddle'||fl==='pool'||fl==='mud')soak(g,fl==='mud');
  else if(g.wet>0&&d.s>=Math.min(L.max*TUNE.dryAt,165)&&d.stun<=0){g.wet=Math.max(0,g.wet-dt/TUNE.dryTime);if(!g.wet){toast('All dry!',.7);SND.up();g.ev.push({k:'dry',x:d.x,y:d.y})}}
@@ -655,12 +656,12 @@ function step(g,dt){
    else if(o.h==='soft'){d.vx*=g.Z.soft;d.vy*=g.Z.soft;g.streak*=.4;g.zoo-=4;SND.soft();puff(g,o.x,o.y,9,o.k==='bush'?['#3f8d4c','#72b656','#e88aa6']:['#58b7d8','#f0d06a','#fff3dc'],70)}
    else{o.vx=d.vx*1.35-dx/q*20;o.vy=d.vy*1.35-dy/q*20;d.vx*=g.Z.light;d.vy*=g.Z.light;SND.light()}}}
  // meters and score
- const v=Math.hypot(d.vx,d.vy),f=v/L.max;d.s=v;
+ const v=Math.hypot(d.vx,d.vy),f=v/L.max;d.s=v;if(v>g.top)g.top=v;
  if(v>Math.min(L.max*.6,125))g.streak+=dt;else if(!d.spin) g.streak=Math.max(0,g.streak-dt*1.2);
  const mu=1+Math.min(4,Math.floor(g.streak/3));if(mu>(g.mu||1)){SND.up();toast('x'+mu,.5);if(mu===5)bump(g,'x5')}g.mu=mu;
  {const n=(v/100)**2*22*mu*g.Z.pts*dt;g.score+=n;g.pt.run+=n}
  if(++g.tick%2===0)closeCalls(g,dt*2);
- if(g.held){g.held+=dt;const n=Math.min(TUNE.toyMax,TUNE.toyRate+g.held*TUNE.toyGrow)*g.Z.pts*dt;g.score+=n;g.pt.toy+=n}
+ if(g.held){g.held+=dt;g.did.toy=(g.did.toy||0)+dt;const n=Math.min(TUNE.toyMax,TUNE.toyRate+g.held*TUNE.toyGrow)*g.Z.pts*dt;g.score+=n;g.pt.toy+=n}
  if(g.spot){const o=g.spot;if(d.spin){if(!o.done){o.p+=dt/TUNE.spinTime;const n=TUNE.spinRate*mu*g.Z.pts*dt;g.score+=n;g.pt.spin+=n;g.zoo+=6*dt;if(o.p>=1){award(g,'spin',TUNE.spinPts,o.x,o.y-16);SND.spin();toast('Zoomies spin!');bump(g,'spin');puff(g,o.x,o.y,20,['#dcf03f','#ff6fa0','#58b7d8'],110);o.p=1;o.done=true}}}else o.p=Math.max(0,o.p-dt*.6)}
  else if(L.spots&&(g.spotT-=dt)<=0)newSpot(g);
  for(const q of g.treats){q.fly=Math.min(1,q.fly+dt/.45);q.t-=dt;if(q.fly>=1&&d.stun<=0&&Math.hypot(q.x-d.x,q.y-d.y)<15){q.t=0;if(g.held){const o=g.toy;o.x=d.x;o.y=d.y;o.vx=d.vx*.35;o.vy=d.vy*.35;o.cd=.9;o.sq=1;g.held=0}award(g,'treat',TUNE.treat,q.x,q.y-12);g.zoo+=15;SND.munch();toast('Treat!',.7);bump(g,'treat');puff(g,q.x,q.y,8,['#d79d5a','#f2cb92'],60)}}g.treats=g.treats.filter(q=>q.t>0);
@@ -742,23 +743,29 @@ function kennel(){mode='title';trying=store.collar;$('title').hidden=true;$('ken
 function pick(){$('kname').placeholder=COATS[store.coat].n;[...$('dogs').children].forEach((c,i)=>c.setAttribute('aria-pressed',i===store.coat));[...$('collars').children].forEach((c,i)=>{c.setAttribute('aria-pressed',i===store.collar);c.classList.toggle('look',i===trying&&i!==store.collar)});
  const c=COLLARS[trying];$('ksay').textContent=(c?c.n+' collar':'No collar')+(c?.does?': '+c.does.toLowerCase()+'. ':'. ')+(have(trying)?'':'Locked. '+c.say+' to earn it.');
  const id=store.coat+'/'+trying;if(!tried.has(id)){if(tried.size>6){Art.forgetHeroes();tried.clear()}tried.add(id)}}
-function menu(){mode='title';clearTimeout(cardT);$('load').hidden=true;Sound.setSong(STROLL);G=null;$('kennel').hidden=true;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('boost').hidden=$('tip').hidden=true;
+function menu(){if(G&&mode!=='over')window.Track?.end('Quit');mode='title';clearTimeout(cardT);$('load').hidden=true;Sound.setSong(STROLL);G=null;$('kennel').hidden=true;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('boost').hidden=$('tip').hidden=true;
  const st=prog(),n=Math.min(st.open,LEVELS.length);$('sizes').innerHTML=SIZES.map((k,i)=>`<button data-z="${i}" aria-pressed="${i===store.size}"><canvas width="240" height="200"></canvas>${k.n}<small>${k.d}</small></button>`).join('');$('play').textContent=n>1?'Play level '+n:'Play';
  const sum=Object.values(st.best).reduce((a,b)=>a+b,0);$('total').textContent=sum?'Total best '+sum.toLocaleString():'';
  $('levels').innerHTML=LEVELS.map((l,i)=>`<button data-l="${i}" class="${i+1===n?'now':''}" ${i>=st.open?'disabled':''} aria-label="Level ${i+1}, ${l.n}">${i+1}<small>${st.best[i]?st.best[i].toLocaleString():i>=st.open?'locked':'new'}</small></button>`).join('');
  paint()}
 function start(i){audio();input.on=false;input.x=input.y=0;G=build(i);const g=G;const b=g.b;g.cam=[g.dog.x,g.dog.y];g.mu=1;$('title').hidden=$('kennel').hidden=true;$('card').hidden=true;$('hud').hidden=false;hudH=$('hud').offsetHeight||hudH;follow(g,99);g.name=`Level ${i+1}: ${g.L.n}`;$('spin').hidden=$('boost').hidden=false;input.boost=false;input.jump=0;{const t=store.moves?g.L.tip:MOVES;if(!store.moves){store.moves=1;save()}$('tip').hidden=!t;$('tip').firstChild.textContent=t||''}input.spin=false;document.activeElement?.blur?.();clearTimeout(cardT);mode='load';Sound.setSong(null);order(g);owe=Art.owed();if(!owe)go()}
 let owe=0,cardT=0;
-function go(){$('load').hidden=true;mode='play';last=performance.now();CHASE.bar=1.28;Sound.setSong(CHASE);toast(`Go, ${dogName()}!`,.9);SND.bark()}
+function go(){$('load').hidden=true;mode='play';count(G);last=performance.now();CHASE.bar=1.28;Sound.setSong(CHASE);toast(`Go, ${dogName()}!`,.9);SND.bark()}
 function loading(){const n=Art.owed();if(!n)return go();$('load').hidden=false;$('load').querySelector('i').style.transform=`scaleX(${1-n/Math.max(owe,n)})`}
 let next=null,songT=0;
 function card(h,p,rows,go,fn,wait){if(wait){cardT=setTimeout(()=>{if(mode==='over')card(h,p,rows,go,fn)},calm?300:1500);return}$('ch').textContent=h;$('cp').textContent=p;$('cd').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');$('go').textContent=go;next=fn;$('card').hidden=false;$('go').focus({preventScroll:true})}
+/* counts for the owner's sheet: how far players get, and what stops them. See track.js on the Game Hub */
+const tries={};
+function count(g){if(!window.Track||!g)return;const l=store.size+'/'+g.li,n=tries[l]=(tries[l]||0)+1,R=Object.keys(ROOMS),SAY={bed:'Bedroom',bath:'Bathroom',office:'Office',hall:'Hallway',garage:'Garage',living:'Living room',kitchen:'Kitchen',play:'Playroom',yard:'Back yard',dining:'Dining room',sun:'Sunroom',side:'Side yard'},best=prog().best[g.li]||0,open=prog().open,id=Track.code(),i=k=>Math.round(g.did[k]||0),pt=k=>Math.floor(g.pt[k]);
+ const total=r=>Math.floor(g.score)+(r==='Survived'?Math.round(g.zoo)*5+(g.bonks?0:500):0),size=SIZES[store.size].n;
+ Track.begin({id,sum:r=>({Mode:size,Level:g.li+1,Difficulty:size,Reached:`Level ${g.li+1}: ${LEVELS[g.li].n}`,Score:total(r),People:1,Bots:0}),
+  rows:(r,{player})=>[['Log Zoomies Runs',id,{Player:player,Result:r,Level:g.li+1,'Level Name':LEVELS[g.li].n,Difficulty:size,'Try This Visit':n,'Seconds Lasted':Math.round(g.L.t-Math.max(0,g.t)),'Level Seconds':g.L.t,Score:total(r),'Best Before':best,'Farthest Level Open':open,'Zoomies Left':Math.round(g.zoo),'Top Speed':Math.round(g.top),Bonks:g.bonks,'Boosts Used':i('burst'),'Boosted Past Owner':i('boost'),Jumps:i('jump'),'On Furniture':i('perch'),Dodges:i('dodge'),Spins:i('spin'),Treats:i('treat'),'Things Smashed':i('smash'),'Doors Burst':i('door'),'Times Soaked':i('soak'),'Toy Seconds':i('toy'),'Points Running':pt('run'),'Points Close Calls':pt('near'),'Points Spins':pt('spin'),'Points Toy':pt('toy'),'Points Treats':pt('treat'),Owners:g.L.o,'Caught By Owner':r==='Caught'?g.by+1:'','Ended In':SAY[R[g.rm[(g.dog.y/T|0)*GW+(g.dog.x/T|0)]-1]]||'',Breed:COATS[store.coat].n,Collar:COLLARS[store.collar]?.n||'None','Collars Earned':store.had.length,'New Collars':(g.won||[]).join(', ')}]]})}
 const won=g=>(g.won||[]).map(n=>['New collar',n]);
-function end(why){const g=G,i=g.li,fin=i===LEVELS.length-1;if(mode!=='play')return;$('tip').hidden=true;input.spin=false;const parts=[['Running','run'],['Close calls','near'],['Spins','spin'],['Toy','toy'],['Treats','treat'],['Doors burst','door']].filter(p=>g.pt[p[1]]>=1).map(p=>[p[0],Math.floor(g.pt[p[1]]).toLocaleString()]);mode='over';g.over={why,by:g.by};if(why==='win')g.ev.push({k:'party',x:g.dog.x,y:g.dog.y});Sound.setSong(null);clearTimeout(songT);songT=setTimeout(()=>{if(mode==='over')Sound.setSong(STROLL)},1400);input.on=false;if(skidG)skidG.gain.value=0;
+function end(why){const g=G,i=g.li,fin=i===LEVELS.length-1;if(mode!=='play')return;$('tip').hidden=true;input.spin=false;const parts=[['Running','run'],['Close calls','near'],['Spins','spin'],['Toy','toy'],['Treats','treat'],['Doors burst','door']].filter(p=>g.pt[p[1]]>=1).map(p=>[p[0],Math.floor(g.pt[p[1]]).toLocaleString()]);mode='over';g.over={why,by:g.by};const done={win:'Survived',caught:'Caught',nap:'Ran out of zoomies'}[why];if(why==='win')g.ev.push({k:'party',x:g.dog.x,y:g.dog.y});Sound.setSong(null);clearTimeout(songT);songT=setTimeout(()=>{if(mode==='over')Sound.setSong(STROLL)},1400);input.on=false;if(skidG)skidG.gain.value=0;
  const n=Math.floor(g.score);
- if(why==='win'){const st=prog(),z=Math.round(g.zoo)*5,cl=g.bonks?0:500,tot=n+z+cl,rec=tot>(st.best[i]||0);if(rec)st.best[i]=tot;st.open=Math.max(st.open,Math.min(LEVELS.length,i+2));save();SND.win();if(!g.bonks)store.n.clean=(store.n.clean||0)+1;collars(g);save();
+ if(why==='win'){const st=prog(),z=Math.round(g.zoo)*5,cl=g.bonks?0:500,tot=n+z+cl,rec=tot>(st.best[i]||0);if(rec)st.best[i]=tot;st.open=Math.max(st.open,Math.min(LEVELS.length,i+2));save();SND.win();if(!g.bonks)store.n.clean=(store.n.clean||0)+1;collars(g);save();window.Track?.end(done);
   card(fin?`${dogName()} is the best dog!`:`Good dog, ${dogName()}!`,fin?'You ran the whole property. Go back and beat your scores.':`Up next: ${LEVELS[i+1].n}.`,[...parts,['Zoomies left',z],['No bonks',cl],[rec?'Total (new best)':'Total',tot.toLocaleString()],...won(g)],fin?'Run it again':'Next level',()=>start(fin?i:i+1),true)}
- else{SND.lose();card(why==='caught'?'Caught!':'Nap time',why==='caught'?dogName()+' got scooped up mid-zoom. When an owner winds up to dive, change direction.'  :dogName()+' ran out of zoomies. Keep your speed up to refill the bar.',[['Time left',Math.ceil(g.t)+'s'],...parts,['Total this run',n.toLocaleString()],...won(g)],'Try again',()=>start(i),true)}}
+ else{SND.lose();window.Track?.end(done);card(why==='caught'?'Caught!':'Nap time',why==='caught'?dogName()+' got scooped up mid-zoom. When an owner winds up to dive, change direction.'  :dogName()+' ran out of zoomies. Keep your speed up to refill the bar.',[['Time left',Math.ceil(g.t)+'s'],...parts,['Total this run',n.toLocaleString()],...won(g)],'Try again',()=>start(i),true)}}
 function pause(){if(mode==='play'){mode='pause';Sound.setSong(null);input.spin=false;if(skidG)skidG.gain.value=0;card('Paused',G.L.n,[],'Keep running',()=>{$('card').hidden=true;mode='play';Sound.setSong(CHASE);last=performance.now()})}else if(mode==='pause')next()}
 $('go').onclick=()=>{audio();next?.()};$('quit').onclick=menu;$('pause').onclick=pause;$('play').onclick=()=>start(Math.min(prog().open,LEVELS.length)-1);
 $('mute').onclick=()=>setLevels({isMuted:!levels.isMuted});for(const k of['sound','music'])$('v-'+k).onchange=e=>{const c=levels.isMuted?{sound:'off',music:'off'}:{};setLevels({...c,[k]:e.target.value,isMuted:false})};setLevels();
