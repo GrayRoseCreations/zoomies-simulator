@@ -11,5 +11,6 @@ A free browser game by GrayRose Creations. You play a dog with the zoomies: run 
 - **Music:** `CHASE` plays during a level and `STROLL` plays in the menus. Both are written as note names, one line per bar. The sound engine above them is the same one the other games use, and so is each player's volume choice.
 - **Graphics:** everything is a little 3D model that gets lit and turned into a sprite. Dogs (`pup`), people (`PEOPLE`), furniture and clutter are in `js/models.js`, which also runs as a background worker so sprites are painted without stopping the game. Floors, walls, light and weather are in `js/scene.js`. On a phone that can't keep up, the picture gets less sharp by itself.
 - **House colours:** the four looks in `DECOR` (`js/models.js`) take turns, changing every three levels.
-- **Dog breeds:** the `COATS` block in `index.html` sets each breed's colours, ears, legs and nose.
+- **Dog breeds and collars:** both lists are in `js/dogs.js`, with notes on every setting. Add new ones at the end, because saves remember a dog or collar by its place in the list. Trails are drawn by `emit` and `bits` in `js/scene.js`.
+- **Unlocking collars:** a collar's `get` says what to count and how many. The game counts things with `bump`.
 - **Testing on a computer:** open the folder through a small web server (for example `python3 -m http.server`). Opened straight from a file it still works, but levels load more slowly.

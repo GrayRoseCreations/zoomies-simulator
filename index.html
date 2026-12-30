@@ -68,9 +68,23 @@ h1{font-size:clamp(38px,10vw,64px);line-height:.95;margin:0 0 8px;font-weight:70
 #levels button.now{background:var(--ball)}
 .pick{display:flex;gap:10px;margin:8px 0 18px}
 .pick button{flex:1;max-width:150px;background:#b5331d;box-shadow:none;padding:6px;color:var(--cream);font-size:16px;flex-direction:column}
-#sizes canvas{width:100px;height:84px;max-width:100%}#sizes small,#dogs small{font:600 14px Rubik,sans-serif}#sizes+p{margin-top:-6px}
+#sizes canvas{width:100px;height:84px;max-width:100%}#sizes small{font:600 14px Rubik,sans-serif}#sizes+p{margin-top:-6px}
 .pick button[aria-pressed=true]{background:var(--deep);outline:3px solid var(--ball)}
-#dogs canvas{width:80px;height:64px;max-width:100%}
+#mydog{width:100%;max-width:470px;justify-content:flex-start;gap:12px;margin:8px 0 18px;padding:8px 14px 8px 8px;background:var(--deep);color:var(--cream);box-shadow:none;text-align:left;flex-wrap:wrap}
+#mydog>span{flex:1 1 90px}#mydog b{display:block;font-size:24px;line-height:1.1;overflow-wrap:anywhere}#mydog small{font:500 14px/1.3 Rubik,sans-serif}#mydog .chg{flex:none;color:var(--ball)}#mypic{width:80px;height:64px}
+em{font:600 13px/1 Rubik,sans-serif;background:var(--ball);color:var(--deep);padding:4px 7px;border-radius:3px}
+#kennel{background:var(--red)}.top{position:sticky;top:0;z-index:2;background:var(--deep);box-shadow:0 6px 12px #0004}#kpic{width:100%;height:clamp(120px,27vh,300px);object-fit:cover;object-position:50% 72%}
+#ksay{margin:0;padding:8px 16px 10px;min-height:3.9em;text-align:center;font-size:15px}#kpic{max-width:600px;margin:auto}@media (max-height:520px){.top{position:static}#kpic{height:46vh}#ksay{min-height:0}}
+.nm{display:block;font:700 22px "Pixelify Sans",monospace}
+#kname{-webkit-user-select:text;user-select:text;width:100%;max-width:300px;min-height:50px;margin:6px 0 20px;padding:8px 14px;border:0;border-radius:4px;background:var(--cream);color:var(--deep);font:600 20px Rubik,sans-serif}#kname::placeholder{color:#8a6f86}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:8px 0 22px}
+.grid button{position:relative;flex-direction:column;justify-content:flex-start;background:#b5331d;color:var(--cream);box-shadow:none;padding:6px 6px 10px;font-size:16px;line-height:1.15}
+.grid canvas{width:88px;height:auto;max-width:100%}.grid b{font-size:16px}.grid small{font:500 13px/1.25 Rubik,sans-serif;margin-top:4px}
+.grid button[aria-pressed=true]{background:var(--deep);outline:3px solid var(--ball)}.grid button.look{outline:3px dashed var(--cream)}
+.grid .lock{background:#8f2614}.grid .lock canvas{opacity:.55}.grid em{position:absolute;top:5px;right:5px}
+.got{display:block;width:80%;height:7px;margin-top:6px;background:#0005;border-radius:4px;overflow:hidden}.got i{display:block;height:100%;background:var(--ball)}
+.bare{width:56px;height:56px;margin:5px 0 4px;border:3px dashed #f3b8a6;border-radius:50%}
+.dock{position:sticky;bottom:0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:linear-gradient(#0000,var(--red) 35%);text-align:center}.dock button{width:min(100%,320px)}
 h2{font-size:22px;margin:0;font-weight:700}
 .vol{margin:8px 0 18px;gap:16px}.vol select{display:block;margin-top:4px;min-height:48px;min-width:130px;padding:8px 12px;font:600 16px Rubik,sans-serif;background:var(--cream);color:var(--deep);border:0;border-radius:4px}
 #load{background:var(--deep);display:grid;place-items:center;font-size:22px}#load>div{width:min(80vw,340px);text-align:center}#load .bar{margin-top:14px;height:18px}#load i{background:var(--ball)}
@@ -88,7 +102,7 @@ h2{font-size:22px;margin:0;font-weight:700}
   <p>Run fast, don't crash, don't get caught. Last until the timer ends.</p>
   <div class="row" style="margin-bottom:20px"><button id="play">Play</button><span id="total" class="px" style="font-size:20px"></span></div>
   <h2>Difficulty</h2><div id="sizes" class="pick"></div><p id="stext"></p>
-  <h2>Your dog</h2><div id="dogs" class="pick"></div>
+  <h2>Your dog</h2><button id="mydog"><canvas id="mypic" width="200" height="160"></canvas><span><b id="myname"></b><small id="mybreed"></small></span><em id="mynew" hidden>New collar</em><span class="chg">Change</span></button>
   <h2>Levels</h2><div id="levels"></div>
   <h2>Sound</h2>
   <div class="row vol"><label for="v-sound">Sound effects <select id="v-sound"><option value="off">Off</option><option value="quiet">Quiet</option><option value="normal">Normal</option></select></label><label for="v-music">Music <select id="v-music"><option value="off">Off</option><option value="quiet">Quiet</option><option value="normal">Normal</option></select></label></div>
@@ -97,6 +111,7 @@ h2{font-size:22px;margin:0;font-weight:700}
   <p>Walls and big furniture stop you cold. Laundry and cushions slow you down. Shoes and balls go flying. Crashing or standing around drains your zoomies, and an empty bar means nap time.</p>
   <p><b>Boost:</b> tap Boost (or press E) for a quick burst to get past an owner. It uses up as much of your zoomies as a crash, then needs 8 seconds to recharge.</p>
   <p><b>Jump:</b> tap Jump (or the space bar). You can land on sofas and beds and run right across them. Every other piece of furniture still stops you. A jump also clears puddles, laundry and small toys. Owners can dive onto the bed after you, so don't stay long.</p>
+  <p><b>Collars:</b> tap your dog above to change its name, breed and collar. More collars unlock as you finish levels and pull off tricks, and some leave a trail. They're just for looks and don't change how you run.</p>
   <p><b>Mud and water:</b> puddles, mud, the pool and knocked-over buckets soak you, and you slide more until you're dry. Run near top speed to empty the wet bar. Get wet again and it refills.</p>
   <p><b>Breakables:</b> smashing vases, lamps, plates, planters or trash cans makes the owners angry. Each one speeds them up a little for the rest of the level.</p>
   <p><b>Cut off:</b> on harder levels a second owner runs to where you're heading instead of chasing you. Change direction to fool them.</p>
@@ -110,9 +125,20 @@ h2{font-size:22px;margin:0;font-weight:700}
   <a class="btn" href="https://grayrosecreations.github.io/game-hub/">Back to the game hub</a>
  </div>
 </main>
+<main id="kennel" class="over" hidden>
+ <div class="top"><canvas id="kpic" width="960" height="520" aria-label="Your dog running"></canvas>
+ <p id="ksay" role="status"></p></div>
+ <div class="in">
+  <label class="nm" for="kname">Name</label><input id="kname" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+  <h2>Breed</h2><div id="dogs" class="grid"></div>
+  <h2>Collar</h2><div id="collars" class="grid"></div>
+ </div>
+ <div class="dock"><button id="kdone">Done</button></div>
+</main>
 <div id="card" class="over" hidden><div role="dialog" aria-labelledby="ch"><h2 id="ch"></h2><p id="cp"></p><dl id="cd"></dl><div class="row"><button id="go"></button><button id="quit" class="alt">Levels</button></div></div></div>
 
 <script src="js/models.js"></script>
+<script src="js/dogs.js"></script>
 <script src="js/scene.js"></script>
 <script>
 /* ================= sound engine ================= */
@@ -464,25 +490,31 @@ LEVELS[6].tip='New: owners toss treats to trap you. Go fast, and drop the toy to
 LEVELS.forEach((l,i)=>{const a=Math.min(i,9),b=Math.min(10,Math.max(0,i-9)),e=Math.max(0,i-19);l.max=138+a*12+b*4+e*.6;l.own=40+a*4.5+b*1+e*.3;l.doors=i>6;l.own-={5:9,8:11,11:11,12:20,16:14,17:16,22:8,26:12,29:8,31:8,34:8,41:8,44:8}[i]||0;if(i>19)l.own=88+e*.3-l.ez;l.acc=1+a*.025+b*.01;l.drain=5+a*.35;l.spots=i>0;l.toy=i>1;l.treats=i>5;l.o=l.o||0});
 
 /* ---------- looks. The drawing itself is in js/models.js and js/scene.js ---------- */
-const COATS=[ // colours: a body, b legs, w paws and muzzle, e ears, t back, sad saddle, col collar. The rest is body shape
- {n:'Biscuit',b2:'Beagle',a:'#e09a48',b:'#e8b878',w:'#fff4e0',e:'#a45a22',t:'#cf8638',sad:'#5a3a2a',ear:'long',leg:.92,girth:1.04},
- {n:'Shadow',b2:'Labrador',a:'#4f4b60',b:'#474356',w:'#6f6a80',e:'#33303f',t:'#454155',bl:'#4f4b60',ear:'short',tail:1.25,girth:1.1,head:1.04,sn:1.05,col:'#2f9fe0'},
- {n:'Domino',b2:'Dalmatian',a:'#faf6ee',b:'#f4eee4',w:'#ffffff',e:'#2b2833',s:1,leg:1.18,girth:.9,len:1.05,sn:1.06,tail:.85},
- {n:'Rusty',b2:'Shepherd',a:'#c4713c',b:'#d99a62',w:'#f7dcb8',e:'#4a2a1e',t:'#5a3322',ruff:1,ear:'up',tail:1.6,leg:1.06,sn:1.12,mask:'#5a3322',bl:'#c4713c',col:'#3fa05a'}];
-Art.setup(COATS,SIZES);
+// breeds and collars are listed in js/dogs.js
+Art.setup(COATS,SIZES,COLLARS);
 /* clutter: h is what happens when you hit it, r its radius */
 const CL={laundry:{h:'soft',r:9},cushion:{h:'soft',r:8},bush:{h:'soft',r:10},shoe:{h:'light',r:6},ball:{h:'light',r:5},duck:{h:'light',r:6},stool:{h:'hard',r:8},pot:{h:'hard',r:8},gnome:{h:'hard',r:7},puddle:{h:'slick',r:13},mudhole:{h:'slick',r:13},
  vase:{h:'break',r:7},lamp:{h:'break',r:7},plates:{h:'break',r:7},trash:{h:'break',r:8},planter:{h:'break',r:7},bucket:{h:'spill',r:8},bowl:{h:'spill',r:7}};
 
 /* ---------- state ---------- */
-const store={best:{},open:1,coat:0,mute:false,size:1,e:{best:{},open:1},h:{best:{},open:1}};
+const store={best:{},open:1,coat:0,collar:1,name:'',n:{},had:null,fresh:[],mute:false,size:1,e:{best:{},open:1},h:{best:{},open:1}};
 try{Object.assign(store,JSON.parse(localStorage.getItem('zoomies')||'{}'))}catch{}
 const prog=()=>store.size===1?store:store.size?store.h:store.e;
 for(const q of[store,store.e,store.h])while(q.best[q.open-1]&&q.open<LEVELS.length)q.open++;
+if(!COATS[store.coat])store.coat=0;
+/* the look of the dog as one number, its name, and which collars have been earned */
+const look=()=>store.coat+100*store.collar,dogName=()=>store.name||COATS[store.coat].n,capped=()=>COLLARS[store.collar]?.fx;
+const farthest=()=>{let m=0;for(const q of[store,store.e,store.h])for(const k in q.best)m=Math.max(m,+k+1);return m};
+const earned=i=>{const q=COLLARS[i]?.get;return q?Math.min(q[1],q[0]==='level'?farthest():store.n[q[0]]||0):0},have=i=>!COLLARS[i]?.get||earned(i)>=COLLARS[i].get[1];
+if(!store.had){store.had=COLLARS.map((c,i)=>i).filter(have);store.fresh=store.had.filter(i=>COLLARS[i]?.get)}
+if(!(store.collar in COLLARS)||!have(store.collar))store.collar=1;
 const save=()=>{try{localStorage.setItem('zoomies',JSON.stringify(store))}catch{}};
 let G=null,mode='title';
 const input={x:0,y:0,on:false,sx:0,sy:0,id:null},keys={};
 
+// count something towards a collar. Says so when one is earned
+function bump(g,k){store.n[k]=(store.n[k]||0)+1;collars(g);save()}
+function collars(g){COLLARS.forEach((c,i)=>{if(store.had.includes(i)||!have(i))return;store.had.push(i);store.fresh.push(i);(g.won=g.won||[]).push(c.n);toast(`New collar: ${c.n}!`,2);SND.win()})}
 function build(li){
  const Z=SIZES[store.size],L={...LEVELS[li]};L.max*=Z.top;L.own*=Z.own;const g={li,L,Z,doorT:6,dm:new Uint8Array(GW*GH),rm:new Uint8Array(GW*GH),t:L.t,score:0,streak:0,zoo:100,bonks:0,walk:new Uint8Array(GW*GH),floor:new Array(GW*GH).fill(0),rects:[],hardC:[],cl:[],parts:[],marks:[],ev:[],over:null,pop:[],treats:[],spot:null,spotT:0,held:0,toy:null,near:null,award:null,tick:0,pt:{run:0,near:0,spin:0,toy:0,treat:0,door:0},wet:0,muddy:false,rage:0,own:[],shake:0,time:0,fieldT:0};
  const act=new Set(L.rooms),doors=DOORS.filter(d=>act.has(d[0])&&act.has(d[1])),shut=DOORS.filter(d=>act.has(d[0])!==act.has(d[1]));
@@ -551,7 +583,7 @@ function push(g,o,r,onHit){ // circle out of walls and furniture
  for(const q of o.F===undefined?g.doors:[])if(q.c>=1&&Math.abs(q.x+q.w/2-o.x)<q.w/2+r&&Math.abs(q.y+q.h/2-o.y)<q.h/2+r){door=q;hit(q.x,q.y,q.w,q.h);door=null}
  for(const q of g.rects)if(!(q[4]&&(o.z>0||o.up===q))&&Math.abs(q[0]+q[2]/2-o.x)<q[2]/2+r&&Math.abs(q[1]+q[3]/2-o.y)<q[3]/2+r)hit(...q)}
 const puff=(g,x,y,n,c,s=40)=>{for(let i=0;i<n;i++){const a=Math.random()*TAU,v=Math.random()*s;g.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.25+Math.random()*.4,c:c[i%c.length],r:1+Math.random()*2.5})}if(g.parts.length>260)g.parts.splice(0,g.parts.length-260)};
-function soak(g,mud){if(g.wet<.9){SND.splash();toast(mud?'Muddy!':'Soaked!',.7);g.ev.push({k:mud?'mud':'water',x:g.dog.x,y:g.dog.y,vx:g.dog.vx,vy:g.dog.vy});puff(g,g.dog.x,g.dog.y,14,mud?['#7f5633','#5f3f25']:['#8fd4ea','#58b7d8','#fff'],90)}g.wet=1;g.muddy=mud}
+function soak(g,mud){if(g.wet<.9){SND.splash();toast(mud?'Muddy!':'Soaked!',.7);bump(g,'soak');g.ev.push({k:mud?'mud':'water',x:g.dog.x,y:g.dog.y,vx:g.dog.vx,vy:g.dog.vy});puff(g,g.dog.x,g.dog.y,14,mud?['#7f5633','#5f3f25']:['#8fd4ea','#58b7d8','#fff'],90)}g.wet=1;g.muddy=mud}
 const award=(g,k,n,x,y)=>{n=Math.round(n*(g.mu||1)*g.Z.pts);g.pt[k]+=n;g.score+=n;g.pop.push({x,y,t:1,s:'+'+n});if(g.pop.length>12)g.pop.shift()};
 function gaps(g,x,y){let f=99,w=99;for(const q of g.rects){const a=Math.max(q[0]-x,0,x-q[0]-q[2]),b=Math.max(q[1]-y,0,y-q[1]-q[3]);if(a<40&&b<40)f=Math.min(f,Math.hypot(a,b))}
  for(const o of g.cl)if(o.h==='hard')f=Math.min(f,Math.hypot(o.x-x,o.y-y)-o.r);
@@ -566,7 +598,7 @@ function closeCalls(g,dt){ // open while a crash is coming or furniture is being
 function dropToy(g,nx,ny){if(!g.held)return;const d=g.dog,o=g.toy,a=Math.atan2(ny,nx)+(Math.random()-.5)*1.6;o.x=d.x;o.y=d.y;o.vx=Math.cos(a)*230;o.vy=Math.sin(a)*230;o.cd=.7;o.sq=1;g.held=0;SND.squeak()}
 const cost=g=>(12+Math.min(g.li,9)*.8)*g.Z.hurt; // zoomies lost to a bonk, and spent on a boost
 function crash(g,nx,ny){const d=g.dog,vn=-(d.vx*nx+d.vy*ny);if(vn<=0)return;
- if(door&&vn>g.Z.burst*g.L.max){const q=door;q.to=0;q.c=0;d.vx*=.85;d.vy*=.85;award(g,'door',75,d.x,d.y-14);toast('Burst through!',.8);g.ev.push({k:'door',x:q.x+q.w/2,y:q.y+q.h/2,vx:-nx*120,vy:-ny*120});SND.bonk();g.shake=5;puff(g,q.x+q.w/2,q.y+q.h/2,16,['#a96f42','#c98d5a','#f0d06a'],120);return}
+ if(door&&vn>g.Z.burst*g.L.max){const q=door;q.to=0;q.c=0;d.vx*=.85;d.vy*=.85;award(g,'door',75,d.x,d.y-14);toast('Burst through!',.8);bump(g,'door');g.ev.push({k:'door',x:q.x+q.w/2,y:q.y+q.h/2,vx:-nx*120,vy:-ny*120});SND.bonk();g.shake=5;puff(g,q.x+q.w/2,q.y+q.h/2,16,['#a96f42','#c98d5a','#f0d06a'],120);return}
  d.vx+=nx*vn;d.vy+=ny*vn;
  if(vn>TUNE.bonk&&d.cd<=0){d.vx=nx*38;d.vy=ny*38;d.stun=TUNE.stun*g.Z.stun;d.cd=.9;d.skid=false;g.zoo-=cost(g);d.boost=0;g.streak=0;g.bonks++;g.ev.push({k:'bonk',x:d.x-nx*8,y:d.y-ny*8});dropToy(g,nx,ny);g.shake=7;puff(g,d.x-nx*8,d.y-ny*8,14,['#dcf03f','#fff3dc'],90);SND.bonk();toast('Bonk!')}
  else if(vn>TUNE.scrape&&d.cd<=0){d.vx*=.55;d.vy*=.55;d.cd=.3;g.zoo-=5;g.streak*=.4;g.shake=2;puff(g,d.x-nx*7,d.y-ny*7,5,['#fff3dc'],45);SND.soft()}}
@@ -576,7 +608,7 @@ function step(g,dt){
  const m=Math.hypot(ix,iy)>.25;
  // boost: a short burst past top speed. Costs as much of the zoomies bar as a bonk, and never your last bit
  if(input.boost){input.boost=false;if(d.wait<=0&&d.stun<=0&&!d.spin){if(g.zoo<=cost(g)+1)toast('Too tired!',.7);
-  else{g.zoo-=cost(g);d.wait=TUNE.boostWait;d.boost=TUNE.boostTime;d.skid=false;const sp=Math.hypot(d.vx,d.vy);if(m&&sp<70)d.h=Math.atan2(iy,ix);const v=Math.max(sp,L.max*.8);d.vx=Math.cos(d.h)*v;d.vy=Math.sin(d.h)*v;toast('Boost!',.6);SND.boost();puff(g,d.x-Math.cos(d.h)*8,d.y-Math.sin(d.h)*8,16,['#fff3dc','#ff7a4d','#dcf03f'],90)}}}
+  else{g.zoo-=cost(g);d.wait=TUNE.boostWait;d.boost=TUNE.boostTime;d.skid=false;const sp=Math.hypot(d.vx,d.vy);if(m&&sp<70)d.h=Math.atan2(iy,ix);const v=Math.max(sp,L.max*.8);d.vx=Math.cos(d.h)*v;d.vy=Math.sin(d.h)*v;toast('Boost!',.6);SND.boost();g.near2=g.own.filter(o=>o.st!=='wait'&&o.st!=='down'&&o.st!=='hold').map(o=>[o,Math.hypot(o.x-d.x,o.y-d.y)]).filter(q=>q[1]<100&&sight(g,q[0],d));g.nearT=1.2;puff(g,d.x-Math.cos(d.h)*8,d.y-Math.sin(d.h)*8,16,['#fff3dc','#ff7a4d','#dcf03f'],90)}}}
  // jump: over low things on the floor, and up onto a sofa or a bed
  if(input.jump>0&&!g.onSpot&&d.stun<=0&&d.vz<=0&&d.z<=d.gz+.5){input.jump=0;d.vz=TUNE.jump;d.z=Math.max(d.z,.01);SND.jump();if(!d.up)puff(g,d.x,d.y,6,['#fff3dc'],40)}
  const fl=d.z>d.gz+1?'air':d.up?'rug':floorAt(g,d.x,d.y);
@@ -609,7 +641,7 @@ function step(g,dt){
  g.slide=d.stun<=0&&sp>40&&!d.z?clamp((slide-22)/90,0,1):0;
  d.x+=d.vx*dt;d.y+=d.vy*dt;push(g,d,d.r,(x,y)=>crash(g,x,y));
  if(d.z>0||d.up||d.vz>0){const q=perch(g,d,d.r),air=d.z>d.gz+1;d.up=q;d.gz=q?seat(q,d):0;d.vz-=TUNE.fall*dt;d.z+=d.vz*dt;
-  if(d.vz<=0&&d.z<=d.gz){if(air){SND.soft();if(q){g.ev.push({k:'cushion',x:d.x,y:d.y,vx:d.vx,vy:d.vy});if(!g.hop){g.hop=1;toast(q[4]==='sofa'?'On the sofa!':'On the bed!',.7)}}else puff(g,d.x,d.y,7,['#fff3dc','#e8d2ab'],50)}d.vz=0;d.z=Math.min(d.gz,Math.max(0,d.z)+170*dt)}
+  if(d.vz<=0&&d.z<=d.gz){if(air){SND.soft();if(q){g.ev.push({k:'cushion',x:d.x,y:d.y,vx:d.vx,vy:d.vy});if(!g.hop){g.hop=1;toast(q[4]==='sofa'?'On the sofa!':'On the bed!',.7);bump(g,'perch')}}else puff(g,d.x,d.y,7,['#fff3dc','#e8d2ab'],50)}d.vz=0;d.z=Math.min(d.gz,Math.max(0,d.z)+170*dt)}
   if(!q)g.hop=0}
  for(const o of g.cl){if(o===g.toy&&g.held)continue;o.cd-=dt;o.sq=Math.max(0,o.sq-dt*3);
   if(o.vx||o.vy){o.x+=o.vx*dt;o.y+=o.vy*dt;const k=Math.exp((o.h==='toy'?-1.5:-2.2)*dt);o.vx*=k;o.vy*=k;push(g,o,o.r,(x,y)=>{const v=o.vx*x+o.vy*y;if(v<0){o.vx-=1.6*v*x;o.vy-=1.6*v*y}});if(Math.hypot(o.vx,o.vy)<4)o.vx=o.vy=0}
@@ -618,20 +650,20 @@ function step(g,dt){
   if(o.h==='hard'){d.x=o.x+dx/q*(o.r+d.r);d.y=o.y+dy/q*(o.r+d.r);crash(g,dx/q,dy/q)}
   else if(o.cd<=0&&sp>25){o.cd=.8;o.sq=1;
    if(o.h!=='light'&&o.h!=='spill')g.ev.push({k:o.k,x:o.x,y:o.y,vx:d.vx,vy:d.vy});if(g.ev.length>20)g.ev.shift();
-   if(o.h==='break'){g.rage=Math.min(TUNE.rageMax,g.rage+1);d.vx*=g.Z.light;d.vy*=g.Z.light;o.k='shards';o.h='deco';SND.smash();if(L.o)SND.hey();toast(L.o?'Owners are mad!':'Oops!',.9);puff(g,o.x,o.y,14,['#fff3dc','#4b7fb5','#e08256'],110);g.shake=3}
+   if(o.h==='break'){g.rage=Math.min(TUNE.rageMax,g.rage+1);d.vx*=g.Z.light;d.vy*=g.Z.light;o.k='shards';o.h='deco';SND.smash();if(L.o)SND.hey();toast(L.o?'Owners are mad!':'Oops!',.9);bump(g,'smash');puff(g,o.x,o.y,14,['#fff3dc','#4b7fb5','#e08256'],110);g.shake=3}
    else if(o.h==='spill'){d.vx*=g.Z.light;d.vy*=g.Z.light;o.k='puddle';o.h='slick';o.r=13;soak(g,false)}
    else if(o.h==='soft'){d.vx*=g.Z.soft;d.vy*=g.Z.soft;g.streak*=.4;g.zoo-=4;SND.soft();puff(g,o.x,o.y,9,o.k==='bush'?['#3f8d4c','#72b656','#e88aa6']:['#58b7d8','#f0d06a','#fff3dc'],70)}
    else{o.vx=d.vx*1.35-dx/q*20;o.vy=d.vy*1.35-dy/q*20;d.vx*=g.Z.light;d.vy*=g.Z.light;SND.light()}}}
  // meters and score
  const v=Math.hypot(d.vx,d.vy),f=v/L.max;d.s=v;
  if(v>Math.min(L.max*.6,125))g.streak+=dt;else if(!d.spin) g.streak=Math.max(0,g.streak-dt*1.2);
- const mu=1+Math.min(4,Math.floor(g.streak/3));if(mu>(g.mu||1)){SND.up();toast('x'+mu,.5)}g.mu=mu;
+ const mu=1+Math.min(4,Math.floor(g.streak/3));if(mu>(g.mu||1)){SND.up();toast('x'+mu,.5);if(mu===5)bump(g,'x5')}g.mu=mu;
  {const n=(v/100)**2*22*mu*g.Z.pts*dt;g.score+=n;g.pt.run+=n}
  if(++g.tick%2===0)closeCalls(g,dt*2);
  if(g.held){g.held+=dt;const n=Math.min(TUNE.toyMax,TUNE.toyRate+g.held*TUNE.toyGrow)*g.Z.pts*dt;g.score+=n;g.pt.toy+=n}
- if(g.spot){const o=g.spot;if(d.spin){if(!o.done){o.p+=dt/TUNE.spinTime;const n=TUNE.spinRate*mu*g.Z.pts*dt;g.score+=n;g.pt.spin+=n;g.zoo+=6*dt;if(o.p>=1){award(g,'spin',TUNE.spinPts,o.x,o.y-16);SND.spin();toast('Zoomies spin!');puff(g,o.x,o.y,20,['#dcf03f','#ff6fa0','#58b7d8'],110);o.p=1;o.done=true}}}else o.p=Math.max(0,o.p-dt*.6)}
+ if(g.spot){const o=g.spot;if(d.spin){if(!o.done){o.p+=dt/TUNE.spinTime;const n=TUNE.spinRate*mu*g.Z.pts*dt;g.score+=n;g.pt.spin+=n;g.zoo+=6*dt;if(o.p>=1){award(g,'spin',TUNE.spinPts,o.x,o.y-16);SND.spin();toast('Zoomies spin!');bump(g,'spin');puff(g,o.x,o.y,20,['#dcf03f','#ff6fa0','#58b7d8'],110);o.p=1;o.done=true}}}else o.p=Math.max(0,o.p-dt*.6)}
  else if(L.spots&&(g.spotT-=dt)<=0)newSpot(g);
- for(const q of g.treats){q.fly=Math.min(1,q.fly+dt/.45);q.t-=dt;if(q.fly>=1&&d.stun<=0&&Math.hypot(q.x-d.x,q.y-d.y)<15){q.t=0;if(g.held){const o=g.toy;o.x=d.x;o.y=d.y;o.vx=d.vx*.35;o.vy=d.vy*.35;o.cd=.9;o.sq=1;g.held=0}award(g,'treat',TUNE.treat,q.x,q.y-12);g.zoo+=15;SND.munch();toast('Treat!',.7);puff(g,q.x,q.y,8,['#d79d5a','#f2cb92'],60)}}g.treats=g.treats.filter(q=>q.t>0);
+ for(const q of g.treats){q.fly=Math.min(1,q.fly+dt/.45);q.t-=dt;if(q.fly>=1&&d.stun<=0&&Math.hypot(q.x-d.x,q.y-d.y)<15){q.t=0;if(g.held){const o=g.toy;o.x=d.x;o.y=d.y;o.vx=d.vx*.35;o.vy=d.vy*.35;o.cd=.9;o.sq=1;g.held=0}award(g,'treat',TUNE.treat,q.x,q.y-12);g.zoo+=15;SND.munch();toast('Treat!',.7);bump(g,'treat');puff(g,q.x,q.y,8,['#d79d5a','#f2cb92'],60)}}g.treats=g.treats.filter(q=>q.t>0);
  for(const p of g.pop){p.t-=dt;p.y-=22*dt}g.pop=g.pop.filter(p=>p.t>0);
  if(v<42&&g.time>1.5&&!(d.spin&&!g.spot?.done))g.zoo-=L.drain*dt;else if(v>Math.min(L.max*.55,95))g.zoo+=(3+4*f)*dt;g.zoo=clamp(g.zoo,0,100);
  const was=d.run;if(d.z<=d.gz+1)d.run+=v*dt/17;if(v>12&&(was|0)!==(d.run|0))SND.paw();
@@ -647,7 +679,7 @@ function step(g,dt){
  // owners
  g.fieldT-=dt;const re=g.fieldT<=0;if(re)g.fieldT=.18;
  for(const o of g.own){const dx=d.x-o.x,dy=d.y-o.y,q=Math.hypot(dx,dy);o.t-=dt;o.tt-=dt;
-  if(o.st==='wait'){o.h=Math.atan2(dy,dx);if(o.t<=0){o.st='run';SND.hey();toast(['Hey! Get back here!','Cut them off!','Everybody get the dog!','Even Grandma!'][o.i],1.1)}continue}
+  if(o.st==='wait'){o.h=Math.atan2(dy,dx);if(o.t<=0){o.st='run';SND.hey();toast([dogName()+'! Get back here!','Cut them off!','Everybody get the dog!','Even Grandma!'][o.i],1.1)}continue}
   if(re||!o.F){let tx=d.x/T|0,ty=d.y/T|0;if(o.i%2&&q>60&&v>40){const e=cutoff(g,o,L.own*(1+TUNE.rage*g.rage));tx=e[0]/T|0;ty=e[1]/T|0}o.F=field(g,tx,ty)}
   if(o.st==='run'){let ax=dx,ay=dy;const tx=o.x/T|0,ty=o.y/T|0;
    if(o.up){if(o.up!==d.up){const e=rim(g,o.up,o.x,o.y);if(e){ax=e[0]*T+8-o.x;ay=e[1]*T+8-o.y}}}
@@ -659,10 +691,11 @@ function step(g,dt){
   else if(o.st==='lure'){o.vx*=.85;o.vy*=.85;o.h=Math.atan2(dy,dx);if(q<60&&sight(g,o,d)){o.st='wind';o.t=.34}else if(o.t<=0||!g.treats.some(e=>e.o===o.i)){o.st='run';o.t=.6;g.treats=g.treats.filter(e=>e.o!==o.i)}}
   else if(o.st==='hold'){o.vx=o.vy=0;o.h=Math.atan2(dy,dx);if(o.t<=0)o.st='run'}
   else if(o.st==='wind'){o.vx*=.85;o.vy*=.85;o.h=Math.atan2(dy+d.vy*.25,dx+d.vx*.25);if(o.t<=0){o.st='dive';o.t=.36;o.md=q;o.up=o.up||d.up;o.vx=Math.cos(o.h)*(L.own+115);o.vy=Math.sin(o.h)*(L.own+115);SND.hey()}}
-  else if(o.st==='dive'){o.md=Math.min(o.md,q);if(o.t<=0){if(o.md<44&&d.stun<=0){award(g,'near',100,d.x,d.y-14);toast('Dodged!',.7);SND.near()}o.st='down';o.t=1.35;puff(g,o.x,o.y,8,['#fff3dc'],50)}}
+  else if(o.st==='dive'){o.md=Math.min(o.md,q);if(o.t<=0){if(o.md<44&&d.stun<=0){award(g,'near',100,d.x,d.y-14);toast('Dodged!',.7);SND.near();bump(g,'dodge')}o.st='down';o.t=1.35;puff(g,o.x,o.y,8,['#fff3dc'],50)}}
   else{o.vx*=.88;o.vy*=.88;if(o.t<=0){o.st='run';o.t=2.2}}
   o.x+=o.vx*dt;o.y+=o.vy*dt;if(o.up&&o.st!=='dive'&&!over(o.up,o,5.5))o.up=null;push(g,o,5.5,(x,y)=>{const v=o.vx*x+o.vy*y;if(v<0){o.vx-=v*x;o.vy-=v*y}});
   if(q<(o.st==='dive'?9:5)+d.r&&o.st!=='down'&&sight(g,o,d)){g.by=o.i;return end('caught')}}
+ if(g.near2?.length&&(g.nearT-=dt)<=0){if(g.near2.some(([o,q])=>o.st==='down'||Math.hypot(o.x-d.x,o.y-d.y)>q+18)){const n=(store.n.boost||0)+1;award(g,'near',50,d.x,d.y-14);toast(n<20?`Boosted past! ${n}/20`:'Boosted past!',.9);bump(g,'boost')}g.near2=null}
  for(const p of g.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.94;p.vy*=.94;p.t-=dt}g.parts=g.parts.filter(p=>p.t>0);for(const p of g.marks)p[2]-=dt;while(g.marks[0]&&g.marks[0][2]<0)g.marks.shift();
  g.shake=Math.max(0,g.shake-dt*22);
  if(g.t<=0)return end('win');if(g.zoo<=0)return end('nap')}
@@ -677,15 +710,15 @@ addEventListener('resize',size);size();
 let hudH=110;
 function follow(g,dt){const d=g.dog,b=g.b,top=hudH/PX,aim=(p,v,lo,hi,V,pad)=>hi-lo+pad<=V?(lo+hi-pad)/2:clamp(p+v*.42,lo+V/2-pad,hi-V/2),k=1-Math.exp(-4.5*dt);g.cam[0]+=(aim(d.x,d.vx,b[0],b[2],VW,0)-g.cam[0])*k;g.cam[1]+=(aim(d.y,d.vy,b[1]-24,b[3],VH,top)-g.cam[1])*k}
 function draw(g,dt){hudH=$('hud').offsetHeight||hudH;follow(g,dt);Scene.ready(g,{ROOMS,FURN});const top=hudH/PX,sh=calm?0:g.shake,cx=g.cam[0]-VW/2+(Math.random()-.5)*sh,cy=g.cam[1]-VH/2+(Math.random()-.5)*sh;
- Scene.draw(g,dt,{ctx:S,VW,VH,cx,cy,calm,q:sharp,size:store.size,coat:store.coat,thunder:SND.thunder});
+ Scene.draw(g,dt,{ctx:S,VW,VH,cx,cy,calm,q:sharp,size:store.size,coat:look(),fx:capped(),thunder:SND.thunder});
  const far=(o,m,k,i)=>{const x=o.x-cx,y=o.y-cy;if(x>-m&&y>top-m&&x<VW+m&&y<VH+m)return;const X=clamp(x,16,VW-16),Y=clamp(y,top+18,VH-18);Scene.edge(X,Y,k,i,Math.atan2(y-Y,x-X))};
  if(g.over)return;if(g.spot)far(g.spot,6,'spot');if(g.toy&&!g.held)far(g.toy,6,'toy');for(const o of g.own)far(o,0,'man',o.i);
  if(input.on){const x=input.sx/PX,y=input.sy/PX;S.lineWidth=2;S.strokeStyle='#fff3dcaa';S.fillStyle='#2a163044';S.beginPath();S.arc(x,y,24,0,TAU);S.fill();S.stroke();S.fillStyle='#dcf03fee';S.strokeStyle='#2a1630';S.beginPath();S.arc(x+input.x*18,y+input.y*18,10,0,TAU);S.fill();S.stroke()}}
 /* order pictures from the background painters: first what a level can't start without, then the rest */
-function order(g){const z=store.size,c=store.coat,at=Math.round(g.dog.h/TAU*Art.ND);Scene.ready(g,{ROOMS,FURN});Scene.need(g);for(let i=0;i<Art.ND;i+=2)for(let f=0;f<Art.NF;f+=2)Art.ask('dog',[z,c,i,f,'run',0,0],0,1);Art.ask('dog',[z,c,0,0,'stand',0,0],0,1);
+function order(g){const z=store.size,c=look(),at=Math.round(g.dog.h/TAU*Art.ND);Scene.ready(g,{ROOMS,FURN});Scene.need(g);for(let i=0;i<Art.ND;i+=2)for(let f=0;f<Art.NF;f+=2)Art.ask('dog',[z,c,i,f,'run',0,0],0,1);Art.ask('dog',[z,c,0,0,'stand',0,0],0,1);
  for(let k=0;k<g.own.length;k++){for(let i=0;i<16;i+=2)for(let f=0;f<Art.NF;f+=5)Art.ask('man',[k,i,f,0,0,0],0,1);Art.ask('man',[k,4,-1,0,0,0],0,1)}rest(g.own.length)}
-function rest(men){const z=store.size,c=store.coat;for(let i=0;i<Art.ND;i++)for(let f=0;f<Art.NF;f++)Art.ask('dog',[z,c,i,f,'run',0,0],1);for(const f of[0,3,5,8])for(let i=0;i<Art.ND;i++)Art.ask('dog',[z,c,i,f,'spin',0,0],1);for(let i=0;i<Art.ND;i+=2)Art.ask('dog',[z,c,i,0,'skid',0,0],1);for(let k=0;k<men;k++)for(let i=0;i<16;i++)for(let f=0;f<Art.NF;f++)Art.ask('man',[k,i,f,0,0,0],1)}
-let warmed='';function warm(){const li=Math.min(prog().open,LEVELS.length)-1,id=[store.size,store.coat,li].join();if(warmed===id)return;if(warmed&&!warmed.startsWith(store.size+','+store.coat+','))Art.forget();warmed=id;for(let f=0;f<Art.NF;f++)Art.ask('hero',[store.size,store.coat,f],0);for(let k=0;k<2;k++)for(let f=0;f<Art.NF;f++)Art.ask('heroman',[k,f],0);const g=build(li);Scene.ready(g,{ROOMS,FURN});Scene.need(g);rest(Math.max(1,g.own.length))}
+function rest(men){const z=store.size,c=look();for(let i=0;i<Art.ND;i++)for(let f=0;f<Art.NF;f++)Art.ask('dog',[z,c,i,f,'run',0,0],1);for(const f of[0,3,5,8])for(let i=0;i<Art.ND;i++)Art.ask('dog',[z,c,i,f,'spin',0,0],1);for(let i=0;i<Art.ND;i+=2)Art.ask('dog',[z,c,i,0,'skid',0,0],1);for(let k=0;k<men;k++)for(let i=0;i<16;i++)for(let f=0;f<Art.NF;f++)Art.ask('man',[k,i,f,0,0,0],1)}
+let warmed='';function warm(){const li=Math.min(prog().open,LEVELS.length)-1,id=[store.size,look(),li].join();if(warmed===id)return;if(warmed&&!warmed.startsWith(store.size+','+look()+','))Art.forget();warmed=id;for(let f=0;f<Art.NF;f++)Art.ask('hero',[store.size,look(),f],0);for(let k=0;k<2;k++)for(let f=0;f<Art.NF;f++)Art.ask('heroman',[k,f],0);const g=build(li);Scene.ready(g,{ROOMS,FURN});Scene.need(g);rest(Math.max(1,g.own.length))}
 const L_fast=g=>g.L.max*.78;
 let hudT=0;const txt=(e,s)=>{if(e.textContent!==s)e.textContent=s};
 function hud(g){txt($('score'),Math.floor(g.score).toLocaleString());txt($('mult'),g.mu>1?'x'+g.mu:'');txt($('tleft'),'Time '+Math.max(0,Math.ceil(g.t)));$('tim').firstChild.style.transform=`scaleX(${clamp(g.t/g.L.t,0,1)})`;$('zoo').firstChild.style.transform=`scaleX(${g.zoo/100})`;$('zoo').firstChild.style.background=g.zoo<30?'#ff5d4a':'';$('spd').firstChild.style.transform=`scaleX(${clamp(g.dog.s/g.L.max,0,1)})`;$('wetbox').hidden=!g.wet;if(g.wet){txt($('wetname'),g.muddy?'Muddy':'Wet');$('wet').firstChild.style.transform=`scaleX(${g.wet})`;$('wet').firstChild.style.background=g.muddy?'#b07a48':''}txt($('mad'),g.rage&&g.own.length?'Anger '+g.rage:'');$('spin').classList.toggle('on',!!g.onSpot);txt($('spin'),g.onSpot?'Spin':'Jump');{const b=$('boost'),w=g.dog.wait/TUNE.boostWait;b.style.setProperty('--w',w.toFixed(3));txt(b.firstChild,w>0?Math.ceil(g.dog.wait)+'':'Boost');b.classList.toggle('low',w<=0&&g.zoo<=cost(g)+1)}txt($('lname'),g.held?`Toy held ${Math.floor(g.held)}s`:g.name);if(g.time>6)$('tip').hidden=true}
@@ -693,34 +726,47 @@ let toT=0;function toast(s,d=.8){$('toast').textContent=s;$('toast').classList.a
 
 /* ---------- title picture ---------- */
 const P=$('poster').getContext('2d');
-const poster=t=>Scene.title(P,t,{calm,size:store.size,coat:store.coat});
+const poster=t=>Scene.title(P,t,{calm,size:store.size,coat:look()});
 
 /* ---------- menus and flow ---------- */
 let undone=[];
-const paint=()=>{undone=[...[...$('dogs').querySelectorAll('canvas')].map((c,i)=>[c,1,i,.66]),...[...$('sizes').querySelectorAll('canvas')].map((c,i)=>[c,i,store.coat,.7])];warm();$('stext').textContent=SIZES[store.size].t};
-const portraits=()=>{undone=undone.filter(([c,z,k,m])=>{const q=Art.ask('dog',[z,k,3,0,'stand',0,0]);if(!q)return true;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.drawImage(q.sh.c,q.sh.x,q.sh.y,q.sh.w,q.sh.h,c.width/2-q.sh.l*D,c.height*m-q.sh.t*D,q.sh.w*D/2,q.sh.h*D/2);x.drawImage(q.c,q.x,q.y,q.w,q.h,Math.round(c.width/2-q.l*D),Math.round(c.height*m-q.t*D),q.w,q.h);return false})};
-function menu(){mode='title';clearTimeout(cardT);$('load').hidden=true;Sound.setSong(STROLL);G=null;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('boost').hidden=$('tip').hidden=true;
+const paint=()=>{undone=[[$('mypic'),'dog',[1,look(),3,0,'stand',0,0],.66],...[...$('sizes').querySelectorAll('canvas')].map((c,i)=>[c,'dog',[i,look(),3,0,'stand',0,0],.7])];warm();$('stext').textContent=SIZES[store.size].t;$('myname').textContent=dogName();$('mybreed').textContent=COATS[store.coat].b2+', '+(COLLARS[store.collar]?COLLARS[store.collar].n.toLowerCase()+' collar':'no collar');$('mynew').hidden=!store.fresh.length};
+const portraits=()=>{undone=undone.filter(([c,k,a,m])=>{const q=Art.ask(k,a);if(!q)return true;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.drawImage(q.sh.c,q.sh.x,q.sh.y,q.sh.w,q.sh.h,c.width/2-q.sh.l*D,c.height*m-q.sh.t*D,q.sh.w*D/2,q.sh.h*D/2);x.drawImage(q.c,q.x,q.y,q.w,q.h,Math.round(c.width/2-q.l*D),Math.round(c.height*m-q.t*D),q.w,q.h);return false})};
+/* the kennel: name, breed and collar */
+const KP=$('kpic').getContext('2d');let trying=0,tried=new Set;
+function kennel(){mode='title';trying=store.collar;$('title').hidden=true;$('kennel').hidden=false;$('kennel').scrollTop=0;$('kname').value=store.name;
+ $('dogs').innerHTML=COATS.map((k,i)=>`<button data-d="${i}"><canvas width="200" height="160"></canvas>${k.b2}</button>`).join('');
+ $('collars').innerHTML=COLLARS.map((c,i)=>{const h=have(i),q=c?.get,n=earned(i);return`<button data-c="${i}" class="${h?'':'lock'}">${c?'<canvas width="176" height="130"></canvas>':'<span class="bare"></span>'}<b>${c?c.n:'No collar'}</b>${store.fresh.includes(i)?'<em>New</em>':''}${h||!q?'':`<small>${c.say}</small>${q[0]==='level'?'':`<span class="got"><i style="width:${n/q[1]*100}%"></i></span><small>${n} of ${q[1]}</small>`}`}</button>`}).join('');
+ undone=[...[...$('dogs').querySelectorAll('canvas')].map((c,i)=>[c,'dog',[1,i,3,0,'stand',0,0],.66]),...[...$('collars').querySelectorAll('canvas')].map((c,i)=>[c,'collar',[i+1],.72])];
+ store.fresh=[];save();pick()}
+function pick(){$('kname').placeholder=COATS[store.coat].n;[...$('dogs').children].forEach((c,i)=>c.setAttribute('aria-pressed',i===store.coat));[...$('collars').children].forEach((c,i)=>{c.setAttribute('aria-pressed',i===store.collar);c.classList.toggle('look',i===trying&&i!==store.collar)});
+ const c=COLLARS[trying];$('ksay').textContent=(c?c.n+' collar':'No collar')+(c?.does?': '+c.does.toLowerCase()+'. ':'. ')+(have(trying)?'':'Locked. '+c.say+' to earn it.');
+ const id=store.coat+'/'+trying;if(!tried.has(id)){if(tried.size>6){Art.forgetHeroes();tried.clear()}tried.add(id)}}
+function menu(){mode='title';clearTimeout(cardT);$('load').hidden=true;Sound.setSong(STROLL);G=null;$('kennel').hidden=true;$('title').hidden=false;$('hud').hidden=$('card').hidden=$('spin').hidden=$('boost').hidden=$('tip').hidden=true;
  const st=prog(),n=Math.min(st.open,LEVELS.length);$('sizes').innerHTML=SIZES.map((k,i)=>`<button data-z="${i}" aria-pressed="${i===store.size}"><canvas width="240" height="200"></canvas>${k.n}<small>${k.d}</small></button>`).join('');$('play').textContent=n>1?'Play level '+n:'Play';
  const sum=Object.values(st.best).reduce((a,b)=>a+b,0);$('total').textContent=sum?'Total best '+sum.toLocaleString():'';
  $('levels').innerHTML=LEVELS.map((l,i)=>`<button data-l="${i}" class="${i+1===n?'now':''}" ${i>=st.open?'disabled':''} aria-label="Level ${i+1}, ${l.n}">${i+1}<small>${st.best[i]?st.best[i].toLocaleString():i>=st.open?'locked':'new'}</small></button>`).join('');
- $('dogs').innerHTML=COATS.map((k,i)=>`<button data-d="${i}" aria-pressed="${i===store.coat}"><canvas width="200" height="160"></canvas>${k.n}<small>${k.b2}</small></button>`).join('');
  paint()}
-function start(i){audio();input.on=false;input.x=input.y=0;G=build(i);const g=G;const b=g.b;g.cam=[g.dog.x,g.dog.y];g.mu=1;$('title').hidden=true;$('card').hidden=true;$('hud').hidden=false;hudH=$('hud').offsetHeight||hudH;follow(g,99);g.name=`Level ${i+1}: ${g.L.n}`;$('spin').hidden=$('boost').hidden=false;input.boost=false;input.jump=0;{const t=store.moves?g.L.tip:MOVES;if(!store.moves){store.moves=1;save()}$('tip').hidden=!t;$('tip').firstChild.textContent=t||''}input.spin=false;document.activeElement?.blur?.();clearTimeout(cardT);mode='load';Sound.setSong(null);order(g);owe=Art.owed();if(!owe)go()}
+function start(i){audio();input.on=false;input.x=input.y=0;G=build(i);const g=G;const b=g.b;g.cam=[g.dog.x,g.dog.y];g.mu=1;$('title').hidden=$('kennel').hidden=true;$('card').hidden=true;$('hud').hidden=false;hudH=$('hud').offsetHeight||hudH;follow(g,99);g.name=`Level ${i+1}: ${g.L.n}`;$('spin').hidden=$('boost').hidden=false;input.boost=false;input.jump=0;{const t=store.moves?g.L.tip:MOVES;if(!store.moves){store.moves=1;save()}$('tip').hidden=!t;$('tip').firstChild.textContent=t||''}input.spin=false;document.activeElement?.blur?.();clearTimeout(cardT);mode='load';Sound.setSong(null);order(g);owe=Art.owed();if(!owe)go()}
 let owe=0,cardT=0;
-function go(){$('load').hidden=true;mode='play';last=performance.now();CHASE.bar=1.28;Sound.setSong(CHASE);toast(G.L.o?'Zoomies!':'Run!',.9);SND.bark()}
+function go(){$('load').hidden=true;mode='play';last=performance.now();CHASE.bar=1.28;Sound.setSong(CHASE);toast(`Go, ${dogName()}!`,.9);SND.bark()}
 function loading(){const n=Art.owed();if(!n)return go();$('load').hidden=false;$('load').querySelector('i').style.transform=`scaleX(${1-n/Math.max(owe,n)})`}
 let next=null,songT=0;
 function card(h,p,rows,go,fn,wait){if(wait){cardT=setTimeout(()=>{if(mode==='over')card(h,p,rows,go,fn)},calm?300:1500);return}$('ch').textContent=h;$('cp').textContent=p;$('cd').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');$('go').textContent=go;next=fn;$('card').hidden=false;$('go').focus({preventScroll:true})}
+const won=g=>(g.won||[]).map(n=>['New collar',n]);
 function end(why){const g=G,i=g.li,fin=i===LEVELS.length-1;if(mode!=='play')return;$('tip').hidden=true;input.spin=false;const parts=[['Running','run'],['Close calls','near'],['Spins','spin'],['Toy','toy'],['Treats','treat'],['Doors burst','door']].filter(p=>g.pt[p[1]]>=1).map(p=>[p[0],Math.floor(g.pt[p[1]]).toLocaleString()]);mode='over';g.over={why,by:g.by};if(why==='win')g.ev.push({k:'party',x:g.dog.x,y:g.dog.y});Sound.setSong(null);clearTimeout(songT);songT=setTimeout(()=>{if(mode==='over')Sound.setSong(STROLL)},1400);input.on=false;if(skidG)skidG.gain.value=0;
  const n=Math.floor(g.score);
- if(why==='win'){const st=prog(),z=Math.round(g.zoo)*5,cl=g.bonks?0:500,tot=n+z+cl,rec=tot>(st.best[i]||0);if(rec)st.best[i]=tot;st.open=Math.max(st.open,Math.min(LEVELS.length,i+2));save();SND.win();
-  card(fin?'Good dog. Best dog.':'Zoomies complete!',fin?'You ran the whole property. Go back and beat your scores.':`Up next: ${LEVELS[i+1].n}.`,[...parts,['Zoomies left',z],['No bonks',cl],[rec?'Total (new best)':'Total',tot.toLocaleString()]],fin?'Run it again':'Next level',()=>start(fin?i:i+1),true)}
- else{SND.lose();card(why==='caught'?'Caught!':'Nap time',why==='caught'?'Scooped up mid-zoom. When an owner winds up to dive, change direction.':'You ran out of zoomies. Keep your speed up to refill the bar.',[['Time left',Math.ceil(g.t)+'s'],...parts,['Total this run',n.toLocaleString()]],'Try again',()=>start(i),true)}}
+ if(why==='win'){const st=prog(),z=Math.round(g.zoo)*5,cl=g.bonks?0:500,tot=n+z+cl,rec=tot>(st.best[i]||0);if(rec)st.best[i]=tot;st.open=Math.max(st.open,Math.min(LEVELS.length,i+2));save();SND.win();if(!g.bonks)store.n.clean=(store.n.clean||0)+1;collars(g);save();
+  card(fin?`${dogName()} is the best dog!`:`Good dog, ${dogName()}!`,fin?'You ran the whole property. Go back and beat your scores.':`Up next: ${LEVELS[i+1].n}.`,[...parts,['Zoomies left',z],['No bonks',cl],[rec?'Total (new best)':'Total',tot.toLocaleString()],...won(g)],fin?'Run it again':'Next level',()=>start(fin?i:i+1),true)}
+ else{SND.lose();card(why==='caught'?'Caught!':'Nap time',why==='caught'?dogName()+' got scooped up mid-zoom. When an owner winds up to dive, change direction.'  :dogName()+' ran out of zoomies. Keep your speed up to refill the bar.',[['Time left',Math.ceil(g.t)+'s'],...parts,['Total this run',n.toLocaleString()],...won(g)],'Try again',()=>start(i),true)}}
 function pause(){if(mode==='play'){mode='pause';Sound.setSong(null);input.spin=false;if(skidG)skidG.gain.value=0;card('Paused',G.L.n,[],'Keep running',()=>{$('card').hidden=true;mode='play';Sound.setSong(CHASE);last=performance.now()})}else if(mode==='pause')next()}
 $('go').onclick=()=>{audio();next?.()};$('quit').onclick=menu;$('pause').onclick=pause;$('play').onclick=()=>start(Math.min(prog().open,LEVELS.length)-1);
 $('mute').onclick=()=>setLevels({isMuted:!levels.isMuted});for(const k of['sound','music'])$('v-'+k).onchange=e=>{const c=levels.isMuted?{sound:'off',music:'off'}:{};setLevels({...c,[k]:e.target.value,isMuted:false})};setLevels();
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)start(+b.dataset.l)};
-$('dogs').onclick=e=>{const b=e.target.closest('button');if(b){store.coat=+b.dataset.d;save();[...$('dogs').children].forEach((c,i)=>c.setAttribute('aria-pressed',i===store.coat));paint()}};
+$('dogs').onclick=e=>{const b=e.target.closest('button');if(b){store.coat=+b.dataset.d;save();pick()}};
+$('collars').onclick=e=>{const b=e.target.closest('button');if(!b)return;trying=+b.dataset.c;if(have(trying)){store.collar=trying;save()}b.querySelector('em')?.remove();pick()};
+$('kname').oninput=()=>{store.name=$('kname').value.replace(/\s+/g,' ').trim().slice(0,12);save()};$('kname').onkeydown=e=>{if(e.key==='Enter')$('kname').blur()};
+$('mydog').onclick=kennel;$('kdone').onclick=()=>{audio();Art.forgetHeroes();tried.clear();warmed=warmed&&warmed+'x';menu();$('title').scrollTop=0;$('mydog').focus({preventScroll:true})};
 $('sizes').onclick=e=>{const b=e.target.closest('button');if(b){const y=$('title').scrollTop;store.size=+b.dataset.z;save();menu();$('title').scrollTop=y;$('sizes').children[store.size].focus({preventScroll:true})}};
 const mv=e=>{let x=(e.clientX-input.sx)/44,y=(e.clientY-input.sy)/44;const m=Math.hypot(x,y);if(m>1){input.sx=e.clientX-x/m*44;input.sy=e.clientY-y/m*44;x/=m;y/=m}input.x=x;input.y=y};
 stage.addEventListener('pointerdown',e=>{if(mode!=='play'||input.on)return;e.preventDefault();input.on=true;input.id=e.pointerId;input.sx=e.clientX;input.sy=e.clientY;input.x=input.y=0;try{stage.setPointerCapture(e.pointerId)}catch{}});
@@ -728,17 +774,18 @@ stage.addEventListener('pointermove',e=>{if(input.on&&e.pointerId===input.id)mv(
 for(const n of['pointerup','pointercancel'])stage.addEventListener(n,e=>{if(e.pointerId===input.id){input.on=false;input.x=input.y=0}});
 $('spin').addEventListener('pointerdown',e=>{e.preventDefault();input.spin=true;if(mode==='play'&&!G.onSpot)input.jump=.14;try{$('spin').setPointerCapture(e.pointerId)}catch{}});for(const n of['pointerup','pointercancel','lostpointercapture'])$('spin').addEventListener(n,()=>{input.spin=false});$('spin').oncontextmenu=$('boost').oncontextmenu=e=>e.preventDefault();$('boost').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='play')input.boost=true});
 const kn=e=>e.key.length===1?e.key.toLowerCase():e.key;
-addEventListener('keydown',e=>{const k=kn(e);if(k==='Escape'||k==='p'){if(!e.repeat)pause();return}if(mode==='play'&&k==='e'){if(!e.repeat)input.boost=true;return}if(mode==='play'&&/^(Arrow|[wasd]$| $)/.test(k)){if(k===' '&&!e.repeat&&!G.onSpot)input.jump=.14;keys[k]=1;e.preventDefault()}});
+addEventListener('keydown',e=>{const k=kn(e);if(!$('kennel').hidden){if(k==='Escape')$('kdone').click();return}if(k==='Escape'||k==='p'){if(!e.repeat)pause();return}if(mode==='play'&&k==='e'){if(!e.repeat)input.boost=true;return}if(mode==='play'&&/^(Arrow|[wasd]$| $)/.test(k)){if(k===' '&&!e.repeat&&!G.onSpot)input.jump=.14;keys[k]=1;e.preventDefault()}});
 addEventListener('keyup',e=>{keys[kn(e)]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;if(mode==='play')pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()});
 let last=performance.now(),acc=0,slow=0;const H=1/120;
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(mode==='play'&&sharp>.6){slow=Math.max(0,slow+(dt>.026?1:-.7));if(slow>45){slow=0;sharp=sharp===1?.8:.6;size()}}
- if(mode==='title'){if($('title').scrollTop<innerHeight*.5){poster(n/1000);if(undone.length)portraits()}}
+ if(mode==='title'&&!$('kennel').hidden){if(undone.length)portraits();Scene.kennel(KP,n/1000,{calm,size:1,coat:store.coat+100*trying,fx:COLLARS[trying]?.fx})}
+ else if(mode==='title'){if($('title').scrollTop<innerHeight*.5){poster(n/1000);if(undone.length)portraits()}}
  else if(mode==='load')loading();
  else if(G){if(mode==='over')G.time+=dt;if(mode==='play'){acc+=dt;while(acc>=H&&mode==='play'){acc-=H;step(G,H)}}if(mode==='play'){const near=G.own.some(o=>o.st!=='wait'&&Math.hypot(o.x-G.dog.x,o.y-G.dog.y)<110);CHASE.bar=(G.t<10?1.02:near?1.14:1.28)*(1-.08*G.li/49)}
   draw(G,mode==='play'||mode==='over'?dt:0);hud(G);if(skidG&&mode==='play')skidG.gain.value=(G.slide||0)*.16}
  requestAnimationFrame(loop)}
 menu();requestAnimationFrame(loop);
-window.zoomies={go,order,draw,size,warm,levels,SIZES,build,step,start,store,input,LEVELS,get G(){return G},set G(v){G=v},get mode(){return mode},set mode(v){mode=v},menu};
+window.zoomies={bump,have,look,kennel,go,order,draw,size,warm,levels,SIZES,build,step,start,store,input,LEVELS,get G(){return G},set G(v){G=v},get mode(){return mode},set mode(v){mode=v},menu};
 }
 </script></body></html>

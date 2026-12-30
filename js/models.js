@@ -1,6 +1,8 @@
 /* Zoomies art. Little 3D models, lit and turned into sprites. The two-legged body comes from Friendly Fireball.
    Painting happens in background workers, so the game never waits for it. This same file is what a worker runs. */
-const Art=(()=>{const TAU=Math.PI*2,A16=i=>i*TAU/16;let COAT=[],SIZE=[];
+const Art=(()=>{const TAU=Math.PI*2,A16=i=>i*TAU/16;let COAT=[],SIZE=[],NECK=[];
+// a look is one number: the breed, plus 100 for each step along the list of collars
+const LOOK=n=>({...COAT[n%100],neck:NECK[n/100|0]||null});
 // x = right, y = toward the viewer, z = up. D = sprite pixels per game pixel. L is where the light comes from.
 const D=4,K=.72,KL=Math.hypot(K,1),LX=-.52,LY=-.28,LZ=.81,SKX=.52,SKY=.2,SD=2;
 let MAP=null;const hexC={},parse=c=>c.length==4?[1,2,3].map(i=>17*parseInt(c[i],16)):[1,3,5].map(i=>parseInt(c.substr(i,2),16)),rgb=c=>{if(MAP&&MAP[c])c=MAP[c];return hexC[c]||(hexC[c]=parse(c))};
@@ -83,6 +85,24 @@ const disc=(x,y,z,r,c,o={})=>{const base=rgb(c),st=.8/D;for(let i=-r;i<=r;i+=st)
 /* a box given by its left, right, back and front edges */
 const slab=(x0,x1,y0,y1,z,h,c,o)=>box((x0+x1)/2,(y0+y1)/2,z,(x1-x0)/2,(y1-y0)/2,h,c,o);
 
+/* ---- collars. at(t) is a point around the neck, w the thickness, T the front where a tag hangs, k the scale of the trimmings ---- */
+function neckwear(c,at,w,T,G,k){const n=c.pat=='plain'?20:24,P=c.c,f0={s:.8,f:0};w*=c.fat||1;
+ for(let i=0;i<n;i++){const col=c.pat=='stripe'?P[(i>>1)%P.length]:c.pat=='check'?P[i%2]:c.pat=='bow'?P[i*P.length/n|0]:P[0];cap(at(i/n),at((i+1)/n),w,w,col,{...f0,e:c.lit?1:0});if(c.pat=='check')for(const q of[-1,1]){const p=at((i+.5)/n);ball(p[0],p[1],p[2]+q*w*.75,w*.6,P[(i+1)%2],f0)}}
+ const each=(m,fn)=>{for(let i=0;i<m;i++)fn(at((i+.5)/m),i,(i+.5)/m)};
+ const out=(p,d)=>{const m=at(0),q=at(.5),x=(m[0]+q[0])/2,y=(m[1]+q[1])/2,l=Math.hypot(p[0]-x,p[1]-y)||1;return[p[0]+(p[0]-x)/l*d,p[1]+(p[1]-y)/l*d,p[2]]};
+ if(c.trim=='dots')each(12,p=>{const q=out(p,w*.62);ball(...q,w*.5,P[1],f0)});
+ if(c.trim=='stud')each(12,p=>{const q=out(p,w*.7);cap(q,out(p,w*1.7),w*.55,w*.12,'#e6ecf6',{s:2,f:0})});
+ if(c.trim=='gems')each(9,(p,i)=>{const q=out(p,w*.75);ball(...q,w*.62,['#ff4d6a','#4dc3ff','#7dff8a'][i%3],{s:2.4,f:0})});
+ if(c.trim=='flower')each(9,(p,i)=>{const q=out(p,w*.5);for(let e=0;e<5;e++){const t=e*1.257;ball(q[0]+Math.cos(t)*w*.85,q[1]+Math.sin(t)*w*.5,q[2]+Math.sin(t)*w*.6,w*.58,P[1+i%(P.length-1)],{f:0})}const y=out(q,w*.45);ball(...y,w*.45,'#ffd84a',{f:0})});
+ if(c.trim=='flame')each(11,(p,i)=>{const q=out(p,w*.5),h=w*(1.9+(i%2)*.9);cap(q,[q[0],q[1],q[2]+h],w*.8,w*.12,'#ff7a2c',{e:1});cap([q[0],q[1]+w*.6,q[2]],[q[0],q[1]+w*.5,q[2]+h*.5],w*.4,w*.1,'#ffe45c',{e:1})});
+ if(c.trim=='fluff')each(16,(p,i)=>ball(p[0],p[1],p[2]+(i%2?.4:-.3)*w,w*1.25,P[i%P.length],{f:.3}));
+ if(c.trim=='bandana'){const a=at(0),b=at(.5);for(let i=0;i<=8;i++){const t=i/8,p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],e=1-Math.abs(t-.5)*2,q=[p[0]+(T[0]-p[0])*.95*e+0,p[1]+(T[1]-p[1])*.95*e,p[2]+(T[2]-p[2]-w*1.6)*e];cap(at(t*.5),q,w*.75,w*.6,P[0],{f:0});if(i%2)ball((p[0]+q[0])/2+(T[0]-p[0])*.12,(p[1]+q[1])/2+(T[1]-p[1])*.12,(p[2]+q[2])/2+w*.5,w*.35,P[1],{f:0})}}
+ /* tag */const [x,y,z]=T,r=k*.5;if(c.tag=='none')return;if(c.tag=='bell'){ball(x,y,z,r*1.45,'#ffc93c',{s:2,f:0});ball(x,y,z-r*1.1,r*.45,'#5a3a12',{f:0})}
+ else if(c.tag=='star'){ball(x,y,z,r*.8,'#fff0a0',{e:1});for(let i=0;i<5;i++){const t=i*1.257-1.57;cap([x,y,z],[x+Math.cos(t)*r*1.7,y,z-Math.sin(t)*r*1.7],r*.55,r*.12,'#ffe45c',{e:1})}}
+ else if(c.tag=='heart'){for(const m of[-1,1])cap([x+m*r*.6,y,z+r*.4],[x,y,z-r*1.1],r*.8,r*.2,'#ff5f86',{s:1.6,f:0})}
+ else if(c.tag=='bolt'){cap([x+r*.6,y,z+r*1.4],[x-r*.5,y,z],r*.45,r*.4,'#ffee58',{e:1});cap([x-r*.5,y,z],[x+r*.5,y,z-.1],r*.4,r*.4,'#ffee58',{e:1});cap([x+r*.5,y,z-.1],[x-r*.4,y,z-r*1.7],r*.4,r*.1,'#ffee58',{e:1})}
+ else ball(x,y,z,r*1.1,c.tag||'#ffd84a',{s:1.6,f:0})}
+
 /* ---- the dog. f = forward, d = to its right, z = up. o is the breed, z the size, lean -1 to 1 is how hard it is turning ---- */
 function pup(o,z,a,ph,pose,mud,lean=0){const s=z.k,hs=z.hd*(o.head||1),p=ph*TAU,run=pose=='run'||pose=='spin',sit=pose=='sit',skid=pose=='skid',shake=pose=='shake',nap=pose=='sleep',still=pose=='stand',bend=pose=='spin'?.08:nap?.1:shake?Math.sin(p)*.035:lean*.03,st=run?Math.cos(p):0,bob=run?Math.abs(Math.sin(p))*2.4:0,lg=(o.leg||1),up=nap?0:(lg-1)*7,g=o.girth||1,ln=o.len||1;
  const leg=mud?'#6a4529':o.b,sock=mud?'#5a3a22':o.w,belly=mud?'#7a5232':o.w,roll=shake?Math.sin(p)*.3:lean*.17,pant=still?Math.sin(p*2)*.35:0;
@@ -98,21 +118,26 @@ function pup(o,z,a,ph,pose,mud,lean=0){const s=z.k,hs=z.hd*(o.head||1),p=ph*TAU,
   L(rx+.2,m*2.2*g,rz-.4,hk[0],m*(3+sp),hk[1],3*g,1.5,o.a);L(hk[0],m*(3+sp),hk[1],hf,m*(3+sp),hz,1.4,1.05,leg);B(hf+.7,m*(3+sp),hz-.1,1.6,sock);for(const e of[-.7,.7])B(hf+1.9,m*(3+sp)+e,hz-.35,.75,sock)}
  /* body, back, chest and belly */
  L(rx,0,rz,0,0,mz,3.9*g,3.5*g,o.a);L(0,0,mz,cx,0,cz,3.5*g,4.2*g,o.a);L(rx+1,0,rz-1.4*g,cx,0,cz-1.7*g,2.7*g,3.2*g,belly);B(cx+2.4,0,cz-.8,3.1*g,o.w);L(rx,0,rz+1*g,cx-1,0,cz+1.2*g,3.1*g,3.3*g,o.t||o.a);if(o.sad)L(rx+1.5,0,rz+1.5*g,cx-2.6,0,cz+1.6*g,3*g,3.1*g,o.sad);
+ if(o.fluff){for(let i=0;i<26;i++){const t=i*2.4,f=(i/25*2-1),q=Math.sqrt(1-f*f*.55);B((f>0?cx:-rx)*f+(f>0?1.5:-.5)*Math.abs(f),Math.cos(t)*3.5*q,(f<0?rz:cz)+Math.sin(t)*2.8*q+.8,2.25,i%2?o.a:o.t)}for(const m of[-1,1])for(const f of[cx+.3,rx+.2])B(f,m*3,cz-3.2,2.6,o.a)}
+ if(o.shag){for(let i=0;i<8;i++){const u=i/7,f=rx+(cx-rx)*u;for(const m of[-1,1])L(f,m*2.8*g,(rz+(cz-rz)*u)-.6,f-1.6-st*.4,m*3.1*g,(rz+(cz-rz)*u)-3.6,1.5,.5,i%2?o.b:o.t)}for(let i=0;i<5;i++)L(cx+2.4,(i-2)*1.3,cz+1.4,cx+2.9,(i-2)*1.1,cz-3.2,1.6,.6,i%2?o.b:o.w)}
  if(o.ruff)for(let i=0;i<9;i++){const t=(i-4)/4;B(cx+2.6-Math.abs(t)*1.6,t*4,cz+1-Math.abs(t)*.6-(i%2)*1.4,2,i%2?o.w:o.t)}
  if(o.s)for(const[f,d,h,r]of[[-6,2.2,2.3,2],[-1,-2.5,2,1.9],[3.5,2.2,2.4,1.7],[6,-2.4,1.8,1.6],[-3,.4,3.3,1.5],[-8,-1.4,1.5,1.5],[1,3,.4,1.5],[-4.4,-3,.3,1.6],[2.2,-.4,3.4,1.2]])B(f*(1+st*.12)*ln,d*g,(f<0?rz:cz)+h*.86*g,r,o.e);
  if(mud)for(const[f,d,h,r]of[[-5,3,1,1.5],[0,-3.2,1.4,1.7],[4,3.3,.6,1.6],[-8,-2,1.6,1.5],[1,2.6,2.6,1.2],[7,-3,1,1.4],[-2,3.4,0,1.5],[-6,-3.4,.6,1.4]])B(f*ln,d*g,(f<0?rz:cz)+h,r,'#6a4529');
  /* tail */
- const tk=o.tail||1,wag=Math.sin(p*(still?1:2)+1)*(run?1.7:sit?.6:3.4)-lean*4,tz=rz+1.8;let q=[rx-2.6,0,tz];for(let i=1;i<=6;i++){const u=i/6,n=run?[rx-2.6-i*1.35,wag*u,tz+i*.95+Math.sin(p+i)*.5]:sit||nap?[rx-2-i*1.2,i*(nap?1.9:.9),nap?1.8:2.5]:[rx-2.8-i*.7,wag*u,tz+i*1.7-(i>4?(i-4)*.9:0)];const r=(tk>1.3?1.2+Math.sin(u*2.7)*1.15:1.7-i*.14)*(tk>1.3?1.25:tk),r0=i==1?1.5*tk:q[3];cap(G(...q),G(...n),r0*s,r*s,i>4?o.w:tk>1.3?o.t||o.a:o.a);q=[...n,r]}
+ const tk=o.tail||1,curl=o.curl,wag=Math.sin(p*(still?1:2)+1)*(run?1.7:sit?.6:3.4)-lean*4,tz=rz+1.8;let q=[rx-2.6,0,tz];for(let i=1;i<=(o.stub?2:6);i++){const u=i/6,n=curl&&!sit&&!nap?[rx-2.2-Math.sin(u*3.9)*curl*2.5,wag*.35*u+u*1.1,tz+(1-Math.cos(u*3.9))*curl*2.2]:run?[rx-2.6-i*1.35,wag*u,tz+i*.95+Math.sin(p+i)*.5]:sit||nap?[rx-2-i*1.2,i*(nap?1.9:.9),nap?1.8:2.5]:[rx-2.8-i*.7,wag*u,tz+i*1.7-(i>4?(i-4)*.9:0)];const r=(tk>1.3?1.2+Math.sin(u*2.7)*1.15:1.7-i*.14)*(tk>1.3?1.25:tk),r0=i==1?1.5*tk:q[3];cap(G(...q),G(...n),r0*s,r*s,i>4&&!o.solid?o.w:tk>1.3?o.t||o.a:o.a);q=[...n,r]}
+ if(o.pom)B(q[0]-.6,q[1],q[2]+.6,3.1,o.a);
  /* neck, collar with tag */
  const hx=cx+(nap?6.4:sit?4.8:skid?5.2:6.6),hh=cz+(nap?.6:sit?7.4:skid?5.6:5.4+(lg-1)*3)-(run?st*.6:0)+pant*.5,hy=sit?Math.sin(p)*1.1:0,h=hs;L(cx+1,0,cz+1,hx-1,hy,hh-1.2,3.3*g,2.8,o.a);
- for(let k=0;k<20;k++){const t=k/20*TAU,u=(k+1)/20*TAU;L(cx+3.4-Math.sin(t)*1.6,Math.cos(t)*3.35,cz+2.6+Math.sin(t)*2.9,cx+3.4-Math.sin(u)*1.6,Math.cos(u)*3.35,cz+2.6+Math.sin(u)*2.9,.8,.8,o.col||'#e0342c',{s:.7,f:0})}B(cx+5.8,Math.sin(p)*.5,cz-.6,1.2,'#ffd84a',{s:1.6,f:0});
+ if(o.neck){const wd=o.fluff?1.25:Math.max(.94,(g-1)*.4+1);neckwear(o.neck,t=>{const u=t*TAU;return G(cx+3.4-Math.sin(u)*1.6*wd,Math.cos(u)*3.35*wd,cz+2.6+Math.sin(u)*2.9*wd)},.8*s,G(cx+5.8*(o.fluff?1.08:1),Math.sin(p)*.5,cz-.6),G,2.3*s)}
  /* head */
- const N=(f,d,u)=>[hx+f*h,hy+d*h,hh+u*h],nb=(f,d,u,r,c,e)=>ball(...G(...N(f,d,u)),r*h*s,c,e),nc=(p0,p1,r,t,c,e)=>cap(G(...N(...p0)),G(...N(...p1)),r*h*s,t*h*s,c,e),sn=(z.sn||1)*(o.sn||1),wet={s:2.4,f:0},M=o.mask||o.w;
+ const N=(f,d,u)=>[hx+f*h,hy+d*h,hh+u*h],nb=(f,d,u,r,c,e)=>ball(...G(...N(f,d,u)),r*h*s,c,e),es=o.earS||1,nc=(p0,p1,r,t,c,e)=>cap(G(...N(...p0)),G(...N(...p1)),r*h*s,t*h*s,c,e),sn=(z.sn||1)*(o.sn||1),wet={s:2.4,f:0},M=o.mask||o.w;
  nb(0,0,.2,4.2,o.a);nb(.8,-1.4,.4,3.3,o.a);nb(.8,1.4,.4,3.3,o.a);nc([1.4,0,2.6],[3.4,0,.8],1.5,1.6,o.bl||o.w);nb(2.1,-1.8,-1.1,2.1,M);nb(2.1,1.8,-1.1,2.1,M);
  nc([2.6,0,-.7],[6*sn,0,-.9],2.5,1.8,M);nc([4*sn,-.7,-1.5],[6.2*sn,-.6,-1.7],1.5,1.2,M);nc([4*sn,.7,-1.5],[6.2*sn,.6,-1.7],1.5,1.2,M);nb(7.1*sn,0,-.15,1.3,'#2a1b2c',wet);nb(7.7*sn,-.35,.35,.36,'#ffffff',{e:1});
  if(!sit&&!nap){const op=run?.9+Math.sin(p)*.3:still?.7+pant*1.2:.3;nc([3.4,0,-2.9-op*.3],[5.6*sn,0,-2.9-op],1.4,1.1,M);nc([3.8,0,-2.5],[5.4*sn,0,-2.5-op*.5],1.1,.9,'#8a2432',{f:0});if(run)nc([5*sn,.4-lean,-2.9-op*.4],[2.4,2.9+Math.sin(p)*.7-lean*1.5,-3.3],1.05,1.1,'#ff7d93',{s:1,f:0});else if(still)nc([4.8*sn,0,-2.9-op*.4],[6.6*sn,.4,-4.4-op*.5],1,.95,'#ff7d93',{s:1,f:0})}
- for(const m of[-1,1]){if(nap||still&&ph>.86){nc([3,m*1.1,1],[2.7,m*2.5,1],.42,.42,'#3a2230',{f:0})}else{nb(2.5,m*1.75,1.4,1.32,'#ffffff',{s:.6,f:0});if(sit){nb(3.3,m*1.8,1.45,.55,'#2b1a2e',{e:1})}else{nb(3.1,m*1.78,1.42,1,'#6b3d1e',{f:0});nb(3.55,m*1.76,1.46,.68,'#1c1020',{e:1});nb(3.95,m*1.45,1.95,.36,'#ffffff',{e:1})}}nc([2.4,m*1,3.1],[1.8,m*2.6,sit?3.5:2.9],.55,.5,o.b);
-  const lag=-lean*1.6,fl=run?Math.sin(p*2+m*.3)*1.2:shake?Math.sin(p+m)*3:0,flat=run||shake;if(o.ear=='up'){const T=run?[-3.2,m*3.4+lag,6.6]:nap?[-3,m*4.4,4.6]:[-1,m*3.9+fl*.6,7.8];nc([-.6,m*2.7,2.6],[(T[0]-.6)/2,m*3.3+lag*.5,5],1.9,1.35,o.e);nc([(T[0]-.6)/2,m*3.3+lag*.5,5],T,1.35,.45,o.e);nc([.2,m*2.8,3],[(T[0]+.4)/2+.3,m*3.3+lag*.5,5],1,.6,'#d98f86')}
+ if(o.fluff){for(let i=0;i<9;i++){const t=i*2.4;nb(-.8+Math.cos(t)*1.7,Math.sin(t)*2,4.2+(i%3)*.8,1.9,i%2?o.a:o.t)}}
+ for(const m of[-1,1]){if(nap||still&&ph>.86){nc([3,m*1.1,1],[2.7,m*2.5,1],.42,.42,'#3a2230',{f:0})}else{nb(2.5,m*1.75,1.4,1.32,'#ffffff',{s:.6,f:0});if(sit){nb(3.3,m*1.8,1.45,.55,'#2b1a2e',{e:1})}else{nb(3.1,m*1.78,1.42,1,o.iris||'#6b3d1e',{f:0});if(o.brow)nb(2.7,m*1.35,2.95,.75,o.brow,{f:0});nb(3.55,m*1.76,1.46,.68,'#1c1020',{e:1});nb(3.95,m*1.45,1.95,.36,'#ffffff',{e:1})}}nc([2.4,m*1,3.1],[1.8,m*2.6,sit?3.5:2.9],.55,.5,o.b);
+  const lag=-lean*1.6,fl=run?Math.sin(p*2+m*.3)*1.2:shake?Math.sin(p+m)*3:0,flat=run||shake;if(o.ear=='up'){const T=run?[-3.2,m*(3.4+(es-1)*5)+lag,6.6*es]:nap?[-3,m*4.4*es,4.6*es]:[-1,m*(3.9+(es-1)*5)+fl*.6,7.8*es];nc([-.6,m*2.7,2.6],[(T[0]-.6)/2,m*3.3+lag*.5,5],1.9*Math.min(1.25,es),1.35*es,o.e);nc([(T[0]-.6)/2,m*3.3+lag*.5,5],T,1.35*es,.45*es,o.e);nc([.2,m*2.8,3],[(T[0]+.4)/2+.3,m*3.3+lag*.5,5],es,.6*es,'#d98f86')}
+  else if(o.ear=='fold'){const F=flat?-1.6:0;nc([-.4,m*2.6,3],[-1+F,m*3.7+lag*.5,4.3],1.4,1.1,o.e);nc([-1+F,m*3.7+lag*.5,4.3],[.5+F,m*4.5+lag,2.4+fl*.4],1.15,.7,o.e)}
   else{const e=o.ear=='long'?1.2:o.ear=='short'?.8:1,E0=[-.8,m*3,2.2],E1=flat?[-3.4*e,m*(4.7+Math.abs(fl)*.3)+lag,2.6+fl]:nap?[-1.6,m*5,-.4]:[-.7,m*4.9,-.8*e],E2=flat?[-6.2*e,m*5+lag*1.7,1.5+fl*1.9]:nap?[-1.8,m*6,-2.4]:[.2,m*5,-3.6*e];nc(E0,E1,1.6,1.85,o.e);nc(E1,E2,1.85,1.35,o.e)}}}
 
 /* ---- the people. They use the same bodies as the rift game's wizards and goblins ---- */
@@ -237,9 +262,10 @@ const NF=10,ND=24,q16=a=>((Math.round(a/TAU*16)%16)+16)%16,qd=a=>((Math.round(a/
 const ROOMY={shelf:44,tent:44,shed:36,fire:34,fridge:38,tv:34,desk:32,stand:28,dresser:30,bedd:26,plant:40,car:26,toilet:24,fountain:30,doghouse:30,grill:22,counter:30,toybox:24,sofa:24,chair:24,island:28,table:28,console:28};
 const FURRY=.075;
 const MAKE={
- dog(size,coat,dir,f,pose,mud,lean){const z=SIZE[size],r=30*z.k+3,o=COAT[coat];return bake(()=>pup(o,z,dir/ND*TAU,f/NF,pose,mud,lean),r,r*.74+22*z.k,r,r*.74+5,{fur:FURRY,join:2})},
- hero(size,coat,f){const z={...SIZE[size],k:2.05*[.84,1,1.12][size]};return bake(()=>pup(COAT[coat],z,.1,f/NF,'run',0,0),29*z.k,26*z.k,29*z.k,9*z.k,{fur:.04,join:3})},
- portrait(coat){return bake(()=>pup(COAT[coat],{k:.8,hd:1.2,sn:.9},.7,0,'stand',0,0),24,28,24,16,{fur:FURRY})},
+ dog(size,coat,dir,f,pose,mud,lean){const z=SIZE[size],r=30*z.k+3,o=LOOK(coat);return bake(()=>pup(o,z,dir/ND*TAU,f/NF,pose,mud,lean),r,r*.74+22*z.k,r,r*.74+5,{fur:FURRY,join:2})},
+ hero(size,coat,f){const z={...SIZE[size],k:2.05*[.84,1,1.12][size]};return bake(()=>pup(LOOK(coat),z,.1,f/NF,'run',0,0),29*z.k,26*z.k,29*z.k,9*z.k,{fur:.04,join:3})},
+ collar(i){return bake(()=>{const c=NECK[i];if(c)neckwear(c,k=>{const t=k*TAU;return[Math.cos(t)*11,Math.sin(t)*6.5,7+Math.sin(t)*-1.5]},2.4,[0,8.6,c.trim=='bandana'?-2:3.4],(x,y,z)=>[x,y,z],2.6)},20,22,20,18,{join:2})},
+ portrait(coat){return bake(()=>pup(LOOK(coat),{k:.8,hd:1.2,sn:.9},.7,0,'stand',0,0),24,28,24,16,{fur:FURRY})},
  man(k,dir,f,act,flat,mad){const o=mad?{...PEOPLE[k],skin:MAD[k]}:PEOPLE[k],s=o.s;return bake(()=>biped({...o,mad},A16(dir),A16(dir),f<0?-1:f/NF,flat,act),18*s,23*s+3,18*s,16*s,{join:2})},
  heroman(i,f){const o=PEOPLE[i],q={...o,s:o.s*2.1,mad:1};return bake(()=>biped(q,.12,.12,f/NF,0,0),q.s*15,q.s*22+4,q.s*15,q.s*9,{join:3})},
  thing(k,v){return bake(()=>THINGS[k](v),18,k=='pot'||k=='lamp'?30:24,18,14,{join:1})},
@@ -252,16 +278,16 @@ const MAKE={
  patch(k,n){MAP=DECOR[n];const N=128*D,data=new Uint8ClampedArray(N*N*4),f=PAINT[k];try{for(let j=0;j<N;j++)for(let i=0;i<N;i++){const q=f(i/D,j/D),o=(j*N+i)*4;data[o]=q[0];data[o+1]=q[1];data[o+2]=q[2];data[o+3]=255}}finally{MAP=null}return{w:N,h:N,data,l:0,t:0,sh:null}}};
 
 /* ---------- inside a worker: take orders, send back pixels ---------- */
-if(typeof document==='undefined'){self.onmessage=e=>{const m=e.data;if(m.coat){COAT=m.coat;SIZE=m.size;return}let r=null;try{r=MAKE[m.kind](...m.args)}catch(x){r=null}self.postMessage({key:m.key,r},r?[r.data.buffer,...(r.sh?[r.sh.data.buffer]:[])]:[])};return{}}
+if(typeof document==='undefined'){self.onmessage=e=>{const m=e.data;if(m.coat){COAT=m.coat;SIZE=m.size;NECK=m.neck;return}let r=null;try{r=MAKE[m.kind](...m.args)}catch(x){r=null}self.postMessage({key:m.key,r},r?[r.data.buffer,...(r.sh?[r.sh.data.buffer]:[])]:[])};return{}}
 
 /* ---------- on the page: keep finished sprites on shared sheets, and order the missing ones ---------- */
 const SHEETS={},SC={};
 function cell(group,w,h){const L=SHEETS[group]||(SHEETS[group]=[]);let a=L[L.length-1];if(a&&a.x+w>1024){a.x=0;a.y+=a.h;a.h=0}if(!a||a.y+h>1024){const c=document.createElement('canvas');c.width=Math.max(1024,w);c.height=Math.max(1024,h);a={c,g:c.getContext('2d'),x:0,y:0,h:0};L.push(a)}const o={c:a.c,g:a.g,x:a.x,y:a.y,w,h};a.x+=w+1;a.h=Math.max(a.h,h+1);return o}
 function lay(group,r){const s=cell(group,r.w,r.h);s.g.putImageData(new ImageData(r.data,r.w,r.h),s.x,s.y);delete s.g;s.l=r.l;s.t=r.t;return s}
-const groupOf=k=>k=='dog'?'dog':k=='hero'||k=='heroman'?'hero':'rest';
+const groupOf=k=>k=='dog'?'dog':k=='hero'?'hero':'rest';
 function keep(key,kind,args,r){if(kind=='patch'){const c=document.createElement('canvas');c.width=r.w;c.height=r.h;c.getContext('2d').putImageData(new ImageData(r.data,r.w,r.h),0,0);return SC[key]=c}const g=groupOf(kind),s=lay(g,r);s.sh=r.sh?lay(g,r.sh):null;if(kind=='dog')s.a=args[2]/ND*TAU;return SC[key]=s}
 let crew=[],ready=false,waiting=new Map,fast=[],slow=[];
-function hire(){try{const n=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)-1));for(let i=0;i<n;i++){const w=new Worker(document.querySelector('script[src*="models.js"]').src);w.busy=0;w.postMessage({coat:COAT,size:SIZE});w.onmessage=e=>{ready=true;w.busy--;const m=waiting.get(e.data.key);waiting.delete(e.data.key);if(m&&e.data.r&&!SC[e.data.key]&&(m.kind!='dog'||m.age===age))keep(e.data.key,m.kind,m.args,e.data.r);feed()};w.onerror=()=>{crew=[];for(const m of waiting.values())if(m.need)get(m.kind,...m.args);waiting.clear()};crew.push(w)}}catch(e){crew=[]}}
+function hire(){try{const n=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)-1));for(let i=0;i<n;i++){const w=new Worker(document.querySelector('script[src*="models.js"]').src);w.busy=0;w.postMessage({coat:COAT,size:SIZE,neck:NECK});w.onmessage=e=>{ready=true;w.busy--;const m=waiting.get(e.data.key);waiting.delete(e.data.key);if(m&&e.data.r&&!SC[e.data.key]&&(m.kind!='dog'&&m.kind!='hero'||m.age===age))keep(e.data.key,m.kind,m.args,e.data.r);feed()};w.onerror=()=>{crew=[];for(const m of waiting.values())if(m.need)get(m.kind,...m.args);waiting.clear()};crew.push(w)}}catch(e){crew=[]}}
 function feed(){for(const w of crew)while(w.busy<2){const m=fast.shift()||slow.shift();if(!m)return;const old=waiting.get(m.key);if(SC[m.key]||old&&old.sent){if(SC[m.key])waiting.delete(m.key);continue}m.sent=1;waiting.set(m.key,m);w.busy++;w.postMessage({key:m.key,kind:m.kind,args:m.args})}}
 let age=0;
 const keyOf=(kind,args)=>kind+','+args.join();
@@ -272,6 +298,7 @@ let lastDog=null;const lastMan=[];
 const RUNS={run:NF,spin:NF,stand:NF,shake:NF,sit:NF,skid:1,sleep:1};
 function dog(size,coat,a,ph,pose,mud,lean=0){const n=RUNS[pose],f=n>1?(((ph*NF|0)%NF)+NF)%NF:0,i=qd(a);mud=mud?1:0;if(pose!='run')lean=0;const s=ask('dog',[size,coat,i,f,pose,mud,lean]);if(s)return lastDog=s;const at=(d,g,m,l)=>SC[keyOf('dog',[size,coat,(d+ND)%ND,(g+NF)%NF,pose,m,l])];for(const m of mud?[1,0]:[0])for(const l of lean?[lean,0]:[0])for(const d of[0,1,-1,2,-2])for(const g of n>1?[0,1,-1]:[0]){const q=at(i+d,f+g,m,l);if(q)return q}return lastDog&&lastDog.who===size+'/'+coat?lastDog:Object.assign(get('dog',size,coat,i,f,pose,mud,lean),{who:size+'/'+coat})}
 function man(k,a,ph,act,flat,mad){const i=q16(a),f=ph<0?-1:(ph*NF|0)%NF,A=[k,i,f,act,flat?1:0,mad?1:0],s=ask('man',A);if(s)return lastMan[k]=s;for(const m of A[5]?[1,0]:[0])for(const d of[0,1,-1])for(const g of f<0?[0]:[0,1,-1]){const q=SC[keyOf('man',[k,(i+d+16)%16,f<0?-1:(f+g+NF)%NF,act,A[4],m])];if(q)return q}return lastMan[k]||(lastMan[k]=get('man',...A))}
-const forget=()=>{age++;lastDog=null;for(const c of SHEETS.dog||[])c.c.width=0;SHEETS.dog=[];for(const k in SC)if(k.startsWith('dog,'))delete SC[k];for(const[k,m]of waiting)if(m.kind=='dog')waiting.delete(k);fast=fast.filter(m=>m.kind!='dog');slow=slow.filter(m=>m.kind!='dog')};
+const forgetHeroes=()=>{for(const c of SHEETS.hero||[])c.c.width=0;SHEETS.hero=[];for(const k in SC)if(k.startsWith('hero,'))delete SC[k]};
+const forget=()=>{age++;lastDog=null;for(const q of['dog','hero']){for(const c of SHEETS[q]||[])c.c.width=0;SHEETS[q]=[]}for(const k in SC)if(k.startsWith('dog,')||k.startsWith('hero,'))delete SC[k];for(const[k,m]of waiting)if(m.kind=='dog'||m.kind=='hero')waiting.delete(k);fast=fast.filter(m=>m.kind!='dog'&&m.kind!='hero');slow=slow.filter(m=>m.kind!='dog'&&m.kind!='hero')};
 const owed=()=>{let n=0;for(const m of waiting.values())if(m.need)n++;return n};
-return{D,K,SC,NF,ND,get,ask,dog,man,forget,owed,MAKE,DECOR,hue,PEOPLE,WALL,rng,rgb,parse,HOOK:()=>({crew:crew.length,waiting:waiting.size}),setup:(c,z)=>{COAT=c;SIZE=z;hire()}}})();
+return{D,K,SC,NF,ND,get,ask,dog,man,forget,forgetHeroes,owed,MAKE,DECOR,hue,PEOPLE,WALL,rng,rgb,parse,HOOK:()=>({crew:crew.length,waiting:waiting.size}),setup:(c,z,n)=>{COAT=c;SIZE=z;NECK=n||[];hire()}}})();
